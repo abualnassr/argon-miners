@@ -227,17 +227,28 @@
       c.save();
       c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-      // 1. Deep Cavern Background (Biome-Themed Tunnel Backdrop)
-      c.fillStyle = biome.bg;
+      // 1. Deep Subterranean Cavern Backdrop (Rich vertical gradient + riveted mine struts + distant crystal veins)
+      const bgGrad = c.createLinearGradient(0, 0, 0, rows * ts);
+      bgGrad.addColorStop(0, biome.bg);
+      bgGrad.addColorStop(0.55, '#090f1e');
+      bgGrad.addColorStop(1, '#04070f');
+      c.fillStyle = bgGrad;
       c.fillRect(0, 0, cols * ts, rows * ts);
 
-      c.fillStyle = biome.pillar;
+      // Subtle mine support pillars with metallic rivets
       for (let x = 2; x < cols - 1; x += 4) {
-        c.fillRect(x * ts + ts * 0.32, 0, ts * 0.36, rows * ts);
+        const px = x * ts + ts * 0.30;
+        const pw = ts * 0.40;
+        c.fillStyle = biome.pillar;
+        c.fillRect(px, 0, pw, rows * ts);
+        c.fillStyle = 'rgba(255, 255, 255, 0.04)';
+        c.fillRect(px, 0, Math.max(1, pw * 0.14), rows * ts);
+        c.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        c.fillRect(px + pw - Math.max(1, pw * 0.18), 0, Math.max(1, pw * 0.18), rows * ts);
       }
 
-      // Batched grid lines (single path & stroke instead of rows+cols strokes)
-      c.strokeStyle = 'rgba(30, 41, 59, 0.28)';
+      // Subtle excavated stone brick grid
+      c.strokeStyle = 'rgba(148, 163, 184, 0.09)';
       c.lineWidth = 1;
       c.beginPath();
       for (let y = 0; y <= rows; y++) {
@@ -261,6 +272,49 @@
           }
         }
       }
+
+      // 4-Neighbor Ambient Occlusion Cast Shadows onto excavated open tunnels (SteamWorld Dig 2 depth!)
+      const isSolidWall = (gx, gy) => {
+        if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return true;
+        const tt = engine.terrain[gy][gx];
+        return tt === TILE.EARTH || tt === TILE.ROCK || tt === TILE.CRACKED;
+      };
+      const aoDepth = Math.max(5, ts * 0.28);
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          if (isSolidWall(x, y)) continue;
+          const px = x * ts;
+          const py = y * ts;
+          if (isSolidWall(x, y - 1)) {
+            const gTop = c.createLinearGradient(px, py, px, py + aoDepth * 1.25);
+            gTop.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
+            gTop.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            c.fillStyle = gTop;
+            c.fillRect(px, py, ts, aoDepth * 1.25);
+          }
+          if (isSolidWall(x - 1, y)) {
+            const gL = c.createLinearGradient(px, py, px + aoDepth, py);
+            gL.addColorStop(0, 'rgba(0, 0, 0, 0.44)');
+            gL.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            c.fillStyle = gL;
+            c.fillRect(px, py, aoDepth, ts);
+          }
+          if (isSolidWall(x + 1, y)) {
+            const gR = c.createLinearGradient(px + ts, py, px + ts - aoDepth, py);
+            gR.addColorStop(0, 'rgba(0, 0, 0, 0.38)');
+            gR.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            c.fillStyle = gR;
+            c.fillRect(px + ts - aoDepth, py, aoDepth, ts);
+          }
+          if (isSolidWall(x, y + 1)) {
+            const gB = c.createLinearGradient(px, py + ts, px, py + ts - aoDepth * 0.7);
+            gB.addColorStop(0, 'rgba(0, 0, 0, 0.34)');
+            gB.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            c.fillStyle = gB;
+            c.fillRect(px, py + ts - aoDepth * 0.7, ts, aoDepth * 0.7);
+          }
+        }
+      }
       c.restore();
     }
 
@@ -281,16 +335,20 @@
       ctx.fillStyle = biome.bg;
       ctx.fillRect(0, 0, cols * ts, rows * ts);
 
-      // World-space shake transform (overlays & touch joystick render after this restores!)
+      // World-space shake + directional recoil transform (overlays & touch joystick render after this restores!)
       ctx.save();
-      if (engine.screenShake > 0 && !isEditor) {
-        const mag = engine.screenShake * ts * 0.28;
-        const sx = (Math.random() - 0.5) * 2 * mag;
-        const sy = (Math.random() - 0.5) * 2 * mag;
-        ctx.translate(sx, sy);
+      if (!isEditor) {
+        let sx = (engine.recoilX || 0) * ts;
+        let sy = (engine.recoilY || 0) * ts;
+        if (engine.screenShake > 0) {
+          const mag = engine.screenShake * ts * 0.28;
+          sx += (Math.random() - 0.5) * 2 * mag;
+          sy += (Math.random() - 0.5) * 2 * mag;
+        }
+        if (sx !== 0 || sy !== 0) ctx.translate(sx, sy);
       }
 
-      // 1. Static Cavern Backdrop, Grid, Rock & Earth (cached offscreen!)
+      // 1. Static Cavern Backdrop, Grid, Rock, Earth & Soft AO Shadows (cached offscreen!)
       const spritesReady = window.ArgonAssets && window.ArgonAssets.isReady ? window.ArgonAssets.isReady() : false;
       const cacheKey = `${cols}x${rows}:${ts}:${this.dpr}:${engine.campaignBiome}:${this.useSprites}:${spritesReady}:${engine.terrainVersion}`;
       if (this._terrainCacheKey !== cacheKey) {
@@ -298,6 +356,12 @@
         this._terrainCacheKey = cacheKey;
       }
       ctx.drawImage(this._terrainCache, 0, 0, cols * ts, rows * ts);
+
+      // 1b. Live Animated Biome Atmosphere & Excavated Rover Tread Trails
+      if (!isEditor) {
+        this.drawBiomeAtmosphere(ctx, engine, ts, biome);
+        this.drawTreadMarks(ctx, engine, ts);
+      }
 
       // 2. Floor Layer (Switches, Gates, Warp Pads, Bounce Pads, Geyser Bases & Phase Blocks)
       const geysers = [];
@@ -362,7 +426,12 @@
         this.drawPlacedBomb(ctx, b.x * ts, b.y * ts, ts, b.timer, b.maxTimer);
       }
 
-      // 6. Dynamic Entities (Boulders, Gems, Nitro, Prisms, Wisps, Hunters, Creepers, Teslas, Anglers, Wraiths, Boss)
+      // 5b. High-Readability Tactical Telegraphs (Falling Boulder Danger Zones + Snap-Drill Reticle)
+      if (!isEditor) {
+        this.drawTacticalTelegraphs(ctx, engine, ts);
+      }
+
+      // 6. Dynamic Entities (with grounded contact shadows & falling motion trails!)
       for (let i = 0; i < engine.entities.length; i++) {
         const ent = engine.entities[i];
         if (ent.dead) continue;
@@ -376,6 +445,22 @@
 
         const drawX = (isEditor ? ent.x : ent.rx) * ts + wobX;
         const drawY = (isEditor ? ent.y : ent.ry) * ts + wobY;
+
+        // Grounded contact drop-shadow so every active object pops crisply off the cavern floor
+        if (!isEditor) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(drawX + ts * 0.5, drawY + ts * 0.86, ts * 0.34, ts * 0.11, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (ent.state === 'FALLING' && (ent.type === ENT_TYPE.BOULDER || ent.type === ENT_TYPE.NITRO)) {
+            const trGrad = ctx.createLinearGradient(drawX, drawY - ts * 0.55, drawX, drawY + ts * 0.3);
+            trGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+            trGrad.addColorStop(1, ent.type === ENT_TYPE.NITRO ? 'rgba(255, 82, 82, 0.28)' : 'rgba(203, 213, 225, 0.22)');
+            ctx.fillStyle = trGrad;
+            ctx.fillRect(drawX + ts * 0.18, drawY - ts * 0.5, ts * 0.64, ts * 0.72);
+          }
+        }
 
         if (ent.type === ENT_TYPE.BOULDER) {
           this.drawBoulder(ctx, drawX, drawY, ts, ent.rotation, ent.state === 'WOBBLING');
@@ -467,6 +552,11 @@
       }
       if (engine.nearMissTimer > 0 && !isEditor) {
         this.drawDangerVignette(ctx, cols * ts, rows * ts, engine.nearMissTimer);
+      }
+
+      // 10b. Live On-Canvas Argon Combo Meter (when comboCount >= 2)
+      if (!isEditor && engine.comboCount >= 2 && engine.comboTimer > 0) {
+        this.drawComboOverlay(ctx, cols * ts, engine.comboCount, engine.comboTimer / 3.3);
       }
 
       // 11. Un-shaken Floating Holographic Thumb Steering Joystick
@@ -594,33 +684,48 @@
       const seed = (gx * 73856093) ^ (gy * 19349663);
       const r1 = (seed & 0xff) / 255;
       const r2 = ((seed >> 8) & 0xff) / 255;
+      const r3 = ((seed >> 16) & 0xff) / 255;
       ctx.fillStyle = biome.earthPebble;
-      this.fillRoundedRect(ctx, px + ts * (0.2 + r1 * 0.45), py + ts * (0.22 + r2 * 0.45), ts * 0.14, ts * 0.09, 2);
+      this.fillRoundedRect(ctx, px + ts * (0.18 + r1 * 0.48), py + ts * (0.20 + r2 * 0.48), ts * 0.15, ts * 0.09, 2);
+      if (r3 > 0.62) {
+        ctx.fillStyle = biome.lipTop1;
+        ctx.globalAlpha = 0.55;
+        this.fillRoundedRect(ctx, px + ts * (0.16 + r2 * 0.55), py + ts * (0.18 + r1 * 0.55), ts * 0.09, ts * 0.09, 2);
+        ctx.globalAlpha = 1;
+      }
 
       const openUp = gy > 0 && engine && engine.terrain[gy - 1][gx] !== TILE.EARTH;
       const openDown = gy < (engine ? engine.rows - 1 : 0) && engine && engine.terrain[gy + 1][gx] !== TILE.EARTH;
       const openLeft = gx > 0 && engine && engine.terrain[gy][gx - 1] !== TILE.EARTH;
       const openRight = gx < (engine ? engine.cols - 1 : 0) && engine && engine.terrain[gy][gx + 1] !== TILE.EARTH;
 
-      const lip = Math.max(3, ts * 0.12);
+      const lip = Math.max(3, ts * 0.13);
       if (openUp) {
         ctx.fillStyle = biome.lipTop1;
         ctx.fillRect(px, py, ts, lip);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillRect(px, py, ts, Math.max(1.5, lip * 0.35));
         ctx.fillStyle = biome.lipTop2;
-        ctx.fillRect(px, py + lip, ts, lip * 0.45);
+        ctx.fillRect(px, py + lip, ts, lip * 0.5);
       }
       if (openDown) {
         ctx.fillStyle = biome.lipBot;
-        ctx.fillRect(px, py + ts - lip * 0.85, ts, lip * 0.85);
+        ctx.fillRect(px, py + ts - lip * 0.95, ts, lip * 0.95);
       }
       if (openLeft) {
         ctx.fillStyle = biome.lipLeft;
-        ctx.fillRect(px, py, lip * 0.75, ts);
+        ctx.fillRect(px, py, lip * 0.78, ts);
       }
       if (openRight) {
         ctx.fillStyle = biome.lipRight;
-        ctx.fillRect(px + ts - lip * 0.75, py, lip * 0.75, ts);
+        ctx.fillRect(px + ts - lip * 0.78, py, lip * 0.78, ts);
       }
+      const cr = Math.max(2, ts * 0.14);
+      ctx.fillStyle = biome.bg;
+      if (openUp && openLeft) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + cr, py); ctx.lineTo(px, py + cr); ctx.closePath(); ctx.fill(); }
+      if (openUp && openRight) { ctx.beginPath(); ctx.moveTo(px + ts, py); ctx.lineTo(px + ts - cr, py); ctx.lineTo(px + ts, py + cr); ctx.closePath(); ctx.fill(); }
+      if (openDown && openLeft) { ctx.beginPath(); ctx.moveTo(px, py + ts); ctx.lineTo(px + cr, py + ts); ctx.lineTo(px, py + ts - cr); ctx.closePath(); ctx.fill(); }
+      if (openDown && openRight) { ctx.beginPath(); ctx.moveTo(px + ts, py + ts); ctx.lineTo(px + ts - cr, py + ts); ctx.lineTo(px + ts, py + ts - cr); ctx.closePath(); ctx.fill(); }
       ctx.restore();
     }
 
@@ -1452,25 +1557,52 @@
       ctx.save();
       ctx.translate(cx, cy);
 
-      // Glowing Cyan Repulsor Cone & Rings when holding up weight overhead
+      // Grounded hover shadow beneath rig
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(0, ts * 0.40 - hoverBob, ts * 0.34, ts * 0.10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Elastic squash & stretch from movement/digging
+      ctx.scale(miner.squashX || 1, miner.squashY || 1);
+
+      // Glowing Cyan/Gold Repulsor Brace Arc when holding up weight overhead
       if (miner.holdingWeight) {
         const beamGrad = ctx.createLinearGradient(0, -ts * 0.15, 0, -ts * 0.72);
-        beamGrad.addColorStop(0, 'rgba(0, 229, 255, 0.65)');
-        beamGrad.addColorStop(1, 'rgba(0, 229, 255, 0.05)');
+        beamGrad.addColorStop(0, 'rgba(255, 214, 0, 0.72)');
+        beamGrad.addColorStop(1, 'rgba(0, 229, 255, 0.08)');
         ctx.fillStyle = beamGrad;
         ctx.beginPath();
         ctx.moveTo(-ts * 0.14, -ts * 0.18);
-        ctx.lineTo(-ts * 0.34, -ts * 0.62);
-        ctx.lineTo(ts * 0.34, -ts * 0.62);
+        ctx.lineTo(-ts * 0.38, -ts * 0.62);
+        ctx.lineTo(ts * 0.38, -ts * 0.62);
         ctx.lineTo(ts * 0.14, -ts * 0.18);
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = '#00e5ff';
-        ctx.lineWidth = Math.max(2, ts * 0.05);
+        ctx.strokeStyle = '#ffea00';
+        ctx.lineWidth = Math.max(2, ts * 0.06);
         ctx.beginPath();
-        ctx.ellipse(0, -ts * 0.42, ts * 0.26, ts * 0.07, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, -ts * 0.44, ts * 0.28, ts * 0.08, 0, 0, Math.PI * 2);
         ctx.stroke();
+      }
+
+      // Electric plasma drill crescent flash while cutting earth/cracked rock
+      if (miner.isDrilling > 0) {
+        const ang = miner.facingAngle || 0;
+        ctx.save();
+        ctx.rotate(ang);
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.9)';
+        ctx.lineWidth = Math.max(2.5, ts * 0.07);
+        ctx.beginPath();
+        ctx.arc(ts * 0.38, 0, ts * 0.24, -0.9, 0.9);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.lineWidth = Math.max(1.5, ts * 0.035);
+        ctx.beginPath();
+        ctx.arc(ts * 0.42, 0, ts * 0.16, -0.65, 0.65);
+        ctx.stroke();
+        ctx.restore();
       }
 
       const rKey = overrideRobotKey || this.selectedRobot || 'robot1';
@@ -1565,6 +1697,169 @@
         }
       }
 
+      // Dynamic glow for Lava pools & Open Exit Portal
+      for (let y = 0; y < engine.rows; y++) {
+        for (let x = 0; x < engine.cols; x++) {
+          const t = engine.terrain[y][x];
+          if (t === TILE.LAVA) {
+            const lx = (x + 0.5) * ts, ly = (y + 0.5) * ts;
+            const lr = ts * 1.15;
+            const lg = ctx.createRadialGradient(lx, ly, ts * 0.08, lx, ly, lr);
+            lg.addColorStop(0, 'rgba(255, 109, 0, 0.24)');
+            lg.addColorStop(1, 'rgba(255, 61, 0, 0)');
+            ctx.fillStyle = lg;
+            ctx.beginPath();
+            ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (t === TILE.EXIT && engine.exitOpen) {
+            const ex = (x + 0.5) * ts, ey = (y + 0.5) * ts;
+            const pulse = 1.6 + 0.35 * Math.sin(this.time * 5.2);
+            const eg = ctx.createRadialGradient(ex, ey, ts * 0.1, ex, ey, ts * pulse);
+            eg.addColorStop(0, 'rgba(0, 230, 118, 0.42)');
+            eg.addColorStop(0.55, 'rgba(0, 229, 255, 0.15)');
+            eg.addColorStop(1, 'rgba(0, 230, 118, 0)');
+            ctx.fillStyle = eg;
+            ctx.beginPath();
+            ctx.arc(ex, ey, ts * pulse, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // ==================== ULTRA 2D ATMOSPHERE, TREADS, TELEGRAPHS & COMBO ====================
+    drawBiomeAtmosphere(ctx, engine, ts, biome) {
+      const w = engine.cols * ts;
+      const h = engine.rows * ts;
+      const bId = engine.campaignBiome || 1;
+      const col = {
+        1: '#ffd54f', 2: '#7dd3fc', 3: '#ff6d00', 4: '#69f0ae',
+        5: '#ffea00', 6: '#18ffff', 7: '#ea80fc'
+      }[bId] || '#00e5ff';
+
+      ctx.save();
+      if (bId === 6) {
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 4; i++) {
+          const rx = ((i + 0.5) / 4) * w + Math.sin(this.time * 0.7 + i * 2) * ts * 0.9;
+          const rg = ctx.createLinearGradient(rx, 0, rx + ts, h);
+          rg.addColorStop(0, 'rgba(24, 255, 255, 0.08)');
+          rg.addColorStop(1, 'rgba(24, 255, 255, 0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.moveTo(rx - ts * 0.6, 0);
+          ctx.lineTo(rx + ts * 0.6, 0);
+          ctx.lineTo(rx + ts * 1.9, h);
+          ctx.lineTo(rx + ts * 0.2, h);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      ctx.fillStyle = col;
+      for (let i = 0; i < 24; i++) {
+        const seed = i * 97.31;
+        const speedY = bId === 3 || bId === 6 ? -14 - (i % 5) * 4 : 6 + (i % 4) * 3;
+        const x = ((seed * 37.7 + Math.sin(this.time * 0.8 + i) * 18) % w + w) % w;
+        const y = ((seed * 53.1 + this.time * speedY) % h + h) % h;
+        const gx = Math.floor(x / ts);
+        const gy = Math.floor(y / ts);
+        if (gx >= 0 && gy >= 0 && gx < engine.cols && gy < engine.rows && engine.terrain[gy][gx] === TILE.EMPTY) {
+          ctx.globalAlpha = 0.22 + 0.18 * Math.sin(this.time * 2.5 + i);
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(1.2, ts * 0.042), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    drawTreadMarks(ctx, engine, ts) {
+      if (!engine.treadMarks || engine.treadMarks.length === 0) return;
+      ctx.save();
+      for (let i = 0; i < engine.treadMarks.length; i++) {
+        const tm = engine.treadMarks[i];
+        const a = Math.max(0, tm.life / (tm.maxLife || 7.5)) * 0.16;
+        ctx.fillStyle = `rgba(0, 229, 255, ${a})`;
+        const px = tm.x * ts + ts * 0.28;
+        const py = tm.y * ts + ts * 0.34;
+        ctx.fillRect(px, py, ts * 0.44, ts * 0.08);
+        ctx.fillRect(px, py + ts * 0.24, ts * 0.44, ts * 0.08);
+      }
+      ctx.restore();
+    }
+
+    drawTacticalTelegraphs(ctx, engine, ts) {
+      ctx.save();
+      const pulse = 0.55 + 0.45 * Math.sin(this.time * 18);
+      for (let i = 0; i < engine.entities.length; i++) {
+        const e = engine.entities[i];
+        if (e.dead) continue;
+        if ((e.state === 'WOBBLING' || e.state === 'FALLING') && (e.type === ENT_TYPE.BOULDER || e.type === ENT_TYPE.NITRO)) {
+          let endY = e.y + 1;
+          while (endY < engine.rows && engine.terrain[endY][e.x] === TILE.EMPTY) {
+            const blocker = engine.getEntityAt(e.x, endY);
+            if (blocker && blocker.id !== e.id && blocker.type !== ENT_TYPE.GEM) break;
+            endY++;
+          }
+          const span = endY - (e.y + 1);
+          if (span > 0) {
+            const col = e.type === ENT_TYPE.NITRO ? `rgba(255, 42, 84, ${0.18 * pulse})` : `rgba(255, 171, 0, ${0.15 * pulse})`;
+            ctx.fillStyle = col;
+            ctx.fillRect(e.x * ts + ts * 0.14, (e.y + 1) * ts, ts * 0.72, span * ts);
+            ctx.strokeStyle = e.type === ENT_TYPE.NITRO ? `rgba(255, 82, 82, ${0.75 * pulse})` : `rgba(255, 214, 0, ${0.65 * pulse})`;
+            ctx.lineWidth = Math.max(1.5, ts * 0.05);
+            const by = endY * ts - ts * 0.14;
+            ctx.beginPath();
+            ctx.moveTo(e.x * ts + ts * 0.2, by);
+            ctx.lineTo(e.x * ts + ts * 0.8, by);
+            ctx.stroke();
+          }
+        }
+      }
+
+      if (window.game && window.game.snapHeld && engine.miner && engine.miner.alive && engine.miner.dir) {
+        const tx = engine.miner.x + engine.miner.dir.dx;
+        const ty = engine.miner.y + engine.miner.dir.dy;
+        if (engine.inBounds(tx, ty)) {
+          const px = tx * ts, py = ty * ts, pad = ts * 0.1, arm = ts * 0.22;
+          ctx.strokeStyle = `rgba(0, 229, 255, ${0.75 + 0.25 * pulse})`;
+          ctx.lineWidth = Math.max(2, ts * 0.06);
+          ctx.beginPath();
+          ctx.moveTo(px + pad, py + pad + arm); ctx.lineTo(px + pad, py + pad); ctx.lineTo(px + pad + arm, py + pad);
+          ctx.moveTo(px + ts - pad - arm, py + pad); ctx.lineTo(px + ts - pad, py + pad); ctx.lineTo(px + ts - pad, py + pad + arm);
+          ctx.moveTo(px + pad, py + ts - pad - arm); ctx.lineTo(px + pad, py + ts - pad); ctx.lineTo(px + pad + arm, py + ts - pad);
+          ctx.moveTo(px + ts - pad - arm, py + ts - pad); ctx.lineTo(px + ts - pad, py + ts - pad); ctx.lineTo(px + ts - pad, py + ts - pad - arm);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    drawComboOverlay(ctx, canvasW, comboCount, ratio) {
+      ctx.save();
+      const boxW = 132;
+      const boxH = 34;
+      const x = canvasW - boxW - 10;
+      const y = 10;
+      ctx.fillStyle = 'rgba(12, 18, 34, 0.86)';
+      this.fillRoundedRect(ctx, x, y, boxW, boxH, 9);
+      ctx.strokeStyle = comboCount >= 4 ? '#ffea00' : '#00e5ff';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(x + 0.5, y + 0.5, boxW - 1, boxH - 1);
+
+      ctx.fillStyle = comboCount >= 4 ? '#ffea00' : '#69f0ae';
+      ctx.font = '900 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🔥 ×${comboCount} COMBO`, x + boxW / 2, y + 13);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x + 10, y + 25, boxW - 20, 4);
+      ctx.fillStyle = comboCount >= 4 ? '#ffea00' : '#00e5ff';
+      ctx.fillRect(x + 10, y + 25, Math.max(0, (boxW - 20) * ratio), 4);
       ctx.restore();
     }
 

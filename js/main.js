@@ -8,7 +8,8 @@
     'share-overlay',
     'settings-overlay',
     'achievements-overlay',
-    'p2p-overlay'
+    'p2p-overlay',
+    'upgrade-draft-overlay'
   ];
 
   function safeParseObject(raw) {
@@ -24,14 +25,14 @@
   class ArgonGameApp {
     constructor() {
       this.canvas = document.getElementById('game-canvas');
-      this.canvas3d = document.getElementById('game-canvas-3d');
       this.engine = new window.ArgonEngine.ArgonEngine();
       this.renderer = new window.ArgonRenderer(this.canvas);
-      this.renderer3d = null;
-      this.renderMode = '3d'; // '3d' | 'sprites' | 'vector'
+      this.renderMode = 'sprites'; // 'sprites' (Ultra 2D) | 'vector'
       this.net = window.ArgonNet ? window.ArgonNet.instance : null;
+      this.endless = window.ArgonEndless ? window.ArgonEndless.instance : null;
       this._prevExitOpen = false;
       this._prevShields = 0;
+      this.kbBuffer = null; // 110ms desktop keyboard turn buffer (Celeste-style responsiveness)
       this.editor = new window.ArgonEditor(this);
 
       this.currentLevelIndex = 0;
@@ -65,19 +66,22 @@
         sfxVolume: 85,
         floatingJoystick: true,
         haptics: true,
-        controlMode: 'pad',
+        controlMode: 'swipe',
         dpadPosition: 'left',
         selectedRobot: 'robot1',
-        artMode: '3d',
+        artMode: 'sprites',
         evaVoice: true
       };
       this.loadAppSettings();
+      if (this.settings.artMode === '3d') {
+        this.settings.artMode = 'sprites';
+      }
       if (this.settings.dpadPosition === 'hidden') {
         this.settings.controlMode = 'swipe';
         this.settings.dpadPosition = 'left';
       }
-      if (this.settings.controlMode !== 'swipe') {
-        this.settings.controlMode = 'pad';
+      if (this.settings.controlMode !== 'pad' && this.settings.controlMode !== 'swipe') {
+        this.settings.controlMode = 'swipe';
       }
       this.achievements = this.loadAchievements();
 
@@ -101,7 +105,7 @@
       this.initV2Systems();
       this.syncPersistedPreferences();
       this.updateRobotCardsState();
-      this.init3DRenderer();
+      this.setRenderMode(this.settings.artMode || 'sprites', false);
 
       // Load Level 1 in background so Title Screen has a live mine behind it
       this.startCampaignLevel(0, true);
@@ -459,12 +463,6 @@
       const maxAvailableW = Math.max(180, safeW - Math.max(baseSidePad, mobilePad.sides));
 
       this.renderer.resizeToFit(this.engine.cols, this.engine.rows, maxAvailableW, maxAvailableH);
-      if (this.renderer3d && this.renderer3d.ready) {
-        const isTitleOpen = document.getElementById('title-overlay') && !document.getElementById('title-overlay').classList.contains('hidden');
-        const w3d = isTitleOpen ? Math.max(maxAvailableW, window.innerWidth - 20) : maxAvailableW;
-        const h3d = isTitleOpen ? Math.max(maxAvailableH, window.innerHeight - 64) : maxAvailableH;
-        this.renderer3d.resizeToFit(this.engine.cols, this.engine.rows, w3d, h3d);
-      }
     }
 
     // ==================== LEVEL MANAGEMENT ====================
@@ -592,6 +590,13 @@
           }
         }
 
+        if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active) {
+          this.endless.recordDepthClear(this.engine.score || 0);
+          banner.classList.add('hidden');
+          this.openUpgradeDraftModal();
+          return;
+        }
+
         if (this.editor.isTesting) {
           secBtn.textContent = '🛠 Back to Editor';
           secBtn.onclick = () => this.editor.returnFromTestPlay();
@@ -651,6 +656,13 @@
           if (camp1Lvls.length > 0 && camp1Lvls.every(l => this.completedLevels[l.id] !== undefined)) {
             this.triggerAchievement('deep_core', '🏆 Subterranean Ace', 'Cleared all 12 sectors of Campaign 1!');
           }
+        }
+
+        if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active) {
+          this.endless.recordDepthClear(this.engine.score || 0);
+          banner.classList.add('hidden');
+          this.openUpgradeDraftModal();
+          return;
         }
 
         if (this.editor.isTesting) {
@@ -751,6 +763,8 @@
           if (!this.heldDirs.includes(dir)) {
             this.heldDirs.unshift(dir);
           }
+          // 110ms desktop keyboard turn buffer so rapid cornering feels silky even mid-cooldown!
+          this.kbBuffer = { dir, snap: this.snapHeld, at: performance.now() };
           this.processMovementInput();
           return;
         }
@@ -798,7 +812,14 @@
 
         if (e.code === 'KeyE' && !e.ctrlKey && !e.metaKey) {
           e.preventDefault();
-          if (this.editor.isTesting) {
+          if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active) {
+          this.endless.recordDepthClear(this.engine.score || 0);
+          banner.classList.add('hidden');
+          this.openUpgradeDraftModal();
+          return;
+        }
+
+        if (this.editor.isTesting) {
             this.editor.returnFromTestPlay();
           } else {
             this.editor.openEditor();
@@ -821,16 +842,6 @@
         if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) {
           e.preventDefault();
           this.cycleRobotCharacter();
-        }
-
-        if (e.code === 'KeyQ' && !e.ctrlKey && !e.metaKey && this.renderer3d && this.renderMode === '3d') {
-          e.preventDefault();
-          this.renderer3d.nudgeOrbit(-0.18);
-        }
-
-        if (e.code === 'KeyE' && e.shiftKey && this.renderer3d && this.renderMode === '3d') {
-          e.preventDefault();
-          this.renderer3d.nudgeOrbit(0.18);
         }
       });
 
@@ -863,16 +874,26 @@
     processMovementInput() {
       if ((this.editor.active && !this.editor.isTesting) || this.hasOpenModal()) return;
 
-      // 1. PC Keyboard input path (unchanged responsiveness & zero mobile interference)
+      // 1. PC Keyboard input path with 110ms corner-rounding input buffer
+      const now = performance.now();
+      if (this.kbBuffer && now - this.kbBuffer.at <= 110) {
+        if (this.executeMoveCommand(this.kbBuffer.dir, this.kbBuffer.snap)) {
+          this.kbBuffer = null;
+          return;
+        }
+      } else {
+        this.kbBuffer = null;
+      }
+
       const kbDir = this.heldDirs[0];
       if (kbDir) {
         this.executeMoveCommand(kbDir, this.snapHeld);
         return;
       }
 
-      // 2. Mobile-only Hybrid Touch input path (Swipe+Hold, 4-Way D-Pad, 115ms Input Buffer)
+      // 2. Mobile-only Touch input path (Floating Thumbstick, Oversized D-Pad, 120ms Input Buffer)
       if (this.mobileControls && this.mobileControls.isMobile) {
-        this.mobileControls.processFrame(performance.now());
+        this.mobileControls.processFrame(now);
       }
     }
 
@@ -925,6 +946,13 @@
       });
 
       bindTap('btn-editor', () => {
+        if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active) {
+          this.endless.recordDepthClear(this.engine.score || 0);
+          banner.classList.add('hidden');
+          this.openUpgradeDraftModal();
+          return;
+        }
+
         if (this.editor.isTesting) {
           this.editor.returnFromTestPlay();
         } else if (this.editor.active) {
@@ -1239,74 +1267,82 @@
     }
 
     toggleArtMode() {
-      const has3D = Boolean(this.renderer3d && this.renderer3d.ready);
-      const order = has3D ? ['3d', 'sprites', 'vector'] : ['sprites', 'vector'];
-      const curIdx = order.indexOf(this.renderMode);
-      const next = order[(curIdx + 1) % order.length];
+      const next = this.renderMode === 'sprites' ? 'vector' : 'sprites';
       this.setRenderMode(next, true);
     }
 
     setRenderMode(mode, announce = false) {
-      const has3D = Boolean(this.renderer3d && this.renderer3d.ready);
-      const desired = (mode === '3d' && has3D) ? '3d' : (mode === 'vector' ? 'vector' : 'sprites');
+      const desired = mode === 'vector' ? 'vector' : 'sprites';
       this.renderMode = desired;
       this.settings.artMode = desired;
       this.saveAppSettings();
 
-      const isEditingStatic = Boolean(this.editor && this.editor.active && !this.editor.isTesting);
-      const show3D = desired === '3d' && has3D && !isEditingStatic;
-
-      if (this.canvas) this.canvas.classList.toggle('hidden', show3D);
-      if (this.canvas3d) this.canvas3d.classList.toggle('hidden', !show3D);
-      const titleOv = document.getElementById('title-overlay');
-      if (titleOv) titleOv.classList.toggle('diorama-live', show3D);
-
-      if (desired === 'sprites') this.renderer.setArtMode(true);
-      else if (desired === 'vector') this.renderer.setArtMode(false);
+      this.renderer.setArtMode(desired === 'sprites');
 
       const i18n = window.ArgonI18n;
       const lbl = document.getElementById('art-mode-label');
       if (lbl) {
-        lbl.textContent = desired === '3d'
-          ? ` ${i18n ? i18n.t('3D PBR') : '3D PBR'}`
-          : (desired === 'sprites' ? ` ${i18n ? i18n.t('2D HD') : '2D HD'}` : ` ${i18n ? i18n.t('2D Vector') : '2D Vec'}`);
+        lbl.textContent = desired === 'sprites'
+          ? ` ${i18n ? i18n.t('Ultra 2D') : 'Ultra 2D'}`
+          : ` ${i18n ? i18n.t('2D Vector') : '2D Vec'}`;
       }
       const sel = document.getElementById('setting-render-mode');
       if (sel) sel.value = desired;
 
-      this.handleResize();
       if (announce) {
-        const msg = desired === '3d' ? '🧊 2.5D WebGL PBR Diorama' : (desired === 'sprites' ? '🎨 2D HD Sprites Mode' : '🎨 2D Vector Art Mode');
+        const msg = desired === 'sprites' ? '🎨 Ultra 2D Mode (Auto-Tiled + Dynamic Lighting)' : '🎨 2D Crisp Vector Mode';
         this.showToast(msg, '#00e5ff', 1800);
       }
     }
 
-    init3DRenderer() {
-      const boot3D = () => {
-        if (this.renderer3d || !window.THREE || !window.ArgonRenderer3D || !this.canvas3d) return;
-        this.renderer3d = new window.ArgonRenderer3D(this.canvas3d);
-        if (this.renderer3d.ready) {
-          this.canvas3d.addEventListener('wheel', e => {
-            if (this.renderMode !== '3d' || this.hasOpenModal()) return;
-            e.preventDefault();
-            const delta = e.deltaY > 0 ? -0.1 : 0.1;
-            this.renderer3d.setUserZoom(this.renderer3d.userZoom + delta);
-          }, { passive: false });
+    startEndlessRun(isDaily = false) {
+      if (!this.endless) return;
+      this.closeAllModals();
+      if (this.editor && this.editor.active) this.editor.closeEditor();
+      const lvl = this.endless.startRun(isDaily);
+      this.engine.setRunUpgrades(this.endless.upgrades);
+      this.startLevelObject(lvl, false);
+      const label = isDaily ? `📅 Daily Deep-Core (${lvl.seed})` : `🔥 Endless Descent — Depth 1`;
+      this.showToast(label, '#ffea00', 2600);
+    }
 
-          const urlForce2D = /[?&]mode=2d/i.test(window.location.search || '');
-          const initialMode = urlForce2D ? 'sprites' : (this.settings.artMode || '3d');
-          this.setRenderMode(initialMode, false);
-          this.renderer3d.renderRobotPortraits();
-        } else {
-          this.setRenderMode('sprites', false);
+    openUpgradeDraftModal() {
+      if (!this.endless) return;
+      const choices = this.endless.rollUpgradeChoices();
+      const i18n = window.ArgonI18n;
+      const isAr = i18n && i18n.isAr();
+      const eye = document.getElementById('draft-depth-eyebrow');
+      const stats = document.getElementById('draft-run-stats');
+      const grid = document.getElementById('upgrade-draft-cards');
+      if (eye) eye.textContent = `ENDLESS DESCENT • DEPTH ${this.endless.depth} CLEARED!`;
+      if (stats) stats.textContent = `Total Score: ${this.endless.totalScore} • Best Depth: ${this.endless.stats.bestDepth}`;
+      if (grid) {
+        grid.innerHTML = '';
+        for (const up of choices) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'upgrade-card';
+          const ico = document.createElement('div');
+          ico.className = 'upgrade-card-icon';
+          ico.textContent = up.icon;
+          const tit = document.createElement('div');
+          tit.className = 'upgrade-card-title';
+          tit.textContent = isAr ? up.titleAr : up.title;
+          const desc = document.createElement('div');
+          desc.className = 'upgrade-card-desc';
+          desc.textContent = isAr ? up.descAr : up.desc;
+          btn.append(ico, tit, desc);
+          btn.addEventListener('click', () => {
+            const nextLvl = this.endless.applyUpgradeAndAdvance(up.id);
+            this.engine.setRunUpgrades(this.endless.upgrades);
+            this.closeAllModals();
+            this.startLevelObject(nextLvl, false);
+            this.showToast(`${up.icon} ${isAr ? up.titleAr : up.title} installed! Depth ${nextLvl.depth}`, '#ffea00', 2600);
+          });
+          grid.appendChild(btn);
         }
-      };
-
-      if (window.THREE) {
-        boot3D();
-      } else {
-        window.addEventListener('argon-three-ready', boot3D, { once: true });
       }
+      this.openModal('upgrade-draft-overlay');
     }
 
     closeAllOverlays() {
@@ -1367,7 +1403,9 @@
       });
       bind('softlock-retry-btn', () => this.restartCurrentLevel());
 
-      // Interactive 5-Step Boot-Camp
+      // Interactive 5-Step Boot-Camp + Endless Descent / Daily Run
+      bind('title-endless-btn', () => this.startEndlessRun(false));
+      bind('title-daily-btn', () => this.startEndlessRun(true));
       bind('title-bootcamp-btn', () => {
         this.closeAllModals();
         this.startCampaignLevel(0, false);
@@ -1891,26 +1929,23 @@
         }
         this._prevScreenShake = this.engine.screenShake;
 
+        // Live HUD Combo Multiplier Pill
+        const comboBox = document.getElementById('hud-combo-box');
+        const comboEl = document.getElementById('hud-combo');
+        if (comboBox && comboEl) {
+          if (this.engine.comboCount >= 2 && this.engine.comboTimer > 0) {
+            comboBox.style.display = 'flex';
+            comboEl.textContent = `×${this.engine.comboCount}`;
+          } else {
+            comboBox.style.display = 'none';
+          }
+        }
+
         this.updateHUD();
       }
 
-      // Dual-Engine Render Dispatch: 2.5D WebGL PBR Diorama vs 2D HD/Vector Classic
-      const use3D = this.renderMode === '3d' && this.renderer3d && this.renderer3d.ready && !isEditingStatic;
-      if (use3D) {
-        if (this.canvas && !this.canvas.classList.contains('hidden')) this.canvas.classList.add('hidden');
-        if (this.canvas3d && this.canvas3d.classList.contains('hidden')) this.canvas3d.classList.remove('hidden');
-        const titleOv = document.getElementById('title-overlay');
-        const isTitleOpen = Boolean(titleOv && !titleOv.classList.contains('hidden'));
-        if (isTitleOpen) {
-          this.renderer3d.renderTitleShowcase(dt);
-        } else {
-          this.renderer3d.render(this.engine, dt);
-        }
-      } else {
-        if (this.canvas && this.canvas.classList.contains('hidden')) this.canvas.classList.remove('hidden');
-        if (this.canvas3d && !this.canvas3d.classList.contains('hidden')) this.canvas3d.classList.add('hidden');
-        this.renderer.render(this.engine, dt, isEditingStatic);
-      }
+      // Ultra 2D Orthographic Renderer (60/120 FPS razor-sharp spatial precision!)
+      this.renderer.render(this.engine, dt, isEditingStatic);
 
       requestAnimationFrame(ts => this.loop(ts));
     }

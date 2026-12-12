@@ -16,16 +16,16 @@
 
   // ==================== CONFIGURABLE MOBILE CONSTANTS ====================
   const MOBILE_CONTROL_CONFIG = {
-    controlMode: ControlMode.PAD, // 'pad' (Fixed 4-Button Pad, default) | 'swipe' (4-Way Swipe + Hold)
-    swipeThreshold: 24,           // pt/px drag distance before initial swipe registers
-    reanchorDistance: 44,         // pt/px drag before hold pivot slides behind thumb
-    midHoldTurnThreshold: 24,     // pt/px displacement from pivot to switch cardinal direction mid-hold
-    holdInitialDelay: 170,        // ms grace window after first accepted step before continuous hold engages
-    inputBufferWindow: 115,       // ms corner-rounding input buffer window (100ms-120ms)
-    dpadDeadZone: 0.12,           // 12% of D-Pad radius center dead-zone
-    enableHaptics: true,          // iOS Taptic Engine (UIImpactFeedbackGenerator) / mobile vibration
-    floatingJoystick: true,       // Render subtle anchor/vector visual during Swipe + Hold
-    dpadPosition: 'left'          // 'left' | 'right' (mirrors Pad vs. opposite-thumb Drill/Action buttons)
+    controlMode: ControlMode.SWIPE, // 'swipe' (Floating Thumbstick + Quick Flick, default) | 'pad' (Oversized 4-Way D-Pad)
+    swipeThreshold: 14,             // Snappy 14px activation radius (instant thumbstick response)
+    reanchorDistance: 30,           // Smooth pivot follow behind sliding thumb
+    midHoldTurnThreshold: 16,       // Crisp 16px corner turn without lifting thumb
+    holdInitialDelay: 120,          // Snappy 120ms grace window before continuous robot-speed hold
+    inputBufferWindow: 120,         // 120ms corner-rounding input buffer window
+    dpadDeadZone: 0.12,             // 12% of D-Pad radius center dead-zone
+    enableHaptics: true,            // iOS Taptic Engine (UIImpactFeedbackGenerator) / mobile vibration
+    floatingJoystick: true,         // Render glowing floating thumbstick under active thumb
+    dpadPosition: 'left'            // 'left' | 'right' (mirrors Pad vs. opposite-thumb Drill/Action buttons)
   };
 
   const DIR_VECTORS = {
@@ -703,8 +703,15 @@
       const helpNote = document.querySelector('.touch-help-note');
       if (helpNote) {
         helpNote.textContent = mode === ControlMode.SWIPE
-          ? 'Swipe + Hold Mode • Flick = 1 tile, Hold = robot speed • Hold SNAP + Swipe = drill'
-          : '4-Button Pad Mode • Tap = 1 tile, Hold = robot speed • Hold SNAP + Pad = drill';
+          ? '🕹 Floating Stick • Touch & drag anywhere • Tap SNAP to arm 1-hand drill'
+          : '✚ Oversized D-Pad • Slide thumb across arrows • Tap or Hold SNAP to drill';
+      }
+      const modeBtn = document.getElementById('touch-mode-btn');
+      if (modeBtn) {
+        const lbl = modeBtn.querySelector('span');
+        const sub = modeBtn.querySelector('small');
+        if (lbl) lbl.textContent = mode === ControlMode.SWIPE ? '🕹 STICK' : '✚ D-PAD';
+        if (sub) sub.textContent = mode === ControlMode.SWIPE ? 'Switch to Pad' : 'Switch to Stick';
       }
     }
 
@@ -829,35 +836,64 @@
         });
       }
 
-      // 2. Exclusive Swipe Mode Recognizer: 4-Way Swipe + Hold Gesture Zone
-      if (stageArea) {
-        stageArea.addEventListener('pointerdown', e => {
+      // 2. Exclusive Floating Thumbstick / Swipe Mode Recognizer (Stage Area + Touch Deck)
+      const bindStickSurface = (el) => {
+        if (!el) return;
+        el.addEventListener('pointerdown', e => {
           if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
           if (this.getControlMode() !== ControlMode.SWIPE) return;
           if (!this.canAcceptGameplayTouch()) return;
-          if (e.target && e.target.closest('#instant-banner, #dpad-zone, #touch-controls, button, a, input, select, textarea')) return;
+          if (e.target && e.target.closest('#instant-banner, #dpad-zone, #softlock-banner, #bootcamp-coach, button, a, input, select, textarea')) return;
           e.preventDefault();
           if (window.ArgonAudio) window.ArgonAudio.startMusic();
-          try { stageArea.setPointerCapture(e.pointerId); } catch (err) {}
+          try { el.setPointerCapture(e.pointerId); } catch (err) {}
           this.provider.beginSwipe(e.clientX, e.clientY, e.pointerId, performance.now());
         });
 
-        stageArea.addEventListener('pointermove', e => {
+        el.addEventListener('pointermove', e => {
           if (this.provider.activePointerId !== e.pointerId) return;
           e.preventDefault();
           this.provider.moveSwipe(e.clientX, e.clientY, e.pointerId, performance.now());
         });
 
-        stageArea.addEventListener('pointerup', e => {
+        el.addEventListener('pointerup', e => {
           if (this.provider.activePointerId === e.pointerId) {
             this.provider.endPointer(e.pointerId, performance.now(), { cancelled: false });
           }
         });
 
-        stageArea.addEventListener('pointercancel', e => {
+        el.addEventListener('pointercancel', e => {
           if (this.provider.activePointerId === e.pointerId) {
             this.provider.endPointer(e.pointerId, performance.now(), { cancelled: true });
           }
+        });
+      };
+      bindStickSurface(stageArea);
+      bindStickSurface(document.getElementById('touch-controls'));
+
+      // Hard-block Safari/Chrome pull-to-refresh & rubber-band scrolling during gameplay
+      const blockBrowserScroll = e => {
+        if (!this.canAcceptGameplayTouch()) return;
+        if (e.target && e.target.closest('.overlay-screen:not(.hidden), .modal-card, input, select, textarea')) return;
+        if (e.cancelable) e.preventDefault();
+      };
+      if (stageArea) stageArea.addEventListener('touchmove', blockBrowserScroll, { passive: false });
+      const touchDockEl = document.getElementById('touch-controls');
+      if (touchDockEl) touchDockEl.addEventListener('touchmove', blockBrowserScroll, { passive: false });
+
+      // 1-Tap Control Mode Switcher right on the Touch Deck (Stick <-> D-Pad)
+      const modeBtn = document.getElementById('touch-mode-btn');
+      if (modeBtn) {
+        modeBtn.addEventListener('pointerdown', e => {
+          if (e.pointerType !== 'touch' && e.pointerType !== 'pen' && e.pointerType !== 'mouse') return;
+          e.preventDefault();
+          e.stopPropagation();
+          const next = this.toggleControlMode();
+          if (this.app && this.app.settings) {
+            this.app.settings.controlMode = next;
+            this.app.saveAppSettings();
+          }
+          this.taptic.impact('light');
         });
       }
 
@@ -885,15 +921,21 @@
         });
       }
 
-      // Momentary hold-only Snap-Drill: active ONLY while held; releasing disarms live directional hold
+      // Hybrid Snap-Drill Button: Quick tap toggles Armed ON/OFF (1-handed friendly!), Hold + Dir auto-disarms on release
       const snapBtn = document.getElementById('touch-snap-btn');
       if (snapBtn) {
+        this._snapDownAt = 0;
+        this._snapWasToggleOn = false;
+        this._snapUsedDuringHold = false;
         snapBtn.addEventListener('pointerdown', e => {
           if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
           if (!this.canAcceptGameplayTouch()) return;
           e.preventDefault();
           e.stopPropagation();
           this._snapPointerId = e.pointerId;
+          this._snapDownAt = performance.now();
+          this._snapWasToggleOn = Boolean(this.provider && this.provider.snapHeld);
+          this._snapUsedDuringHold = false;
           try { snapBtn.setPointerCapture(e.pointerId); } catch (err) {}
           this.setMobileSnapHeld(true);
           this.taptic.impact('light');
@@ -902,7 +944,17 @@
         const onSnapRelease = e => {
           if (this._snapPointerId !== null && e.pointerId !== this._snapPointerId) return;
           this._snapPointerId = null;
-          this.setMobileSnapHeld(false);
+          const heldMs = performance.now() - (this._snapDownAt || 0);
+          if (e.type === 'pointercancel') {
+            this.setMobileSnapHeld(false);
+            return;
+          }
+          // Quick tap (< 240ms without firing a drill while held) toggles Snap Armed for effortless 1-thumb play!
+          if (heldMs < 240 && !this._snapUsedDuringHold) {
+            this.setMobileSnapHeld(!this._snapWasToggleOn);
+          } else {
+            this.setMobileSnapHeld(false);
+          }
         };
         snapBtn.addEventListener('pointerup', onSnapRelease);
         snapBtn.addEventListener('pointercancel', onSnapRelease);
@@ -936,46 +988,18 @@
         if (document.hidden) this.clearInput();
       });
 
-      // iOS Safari ghost-touch reconciliation (Tiberium Watch fix(ios) pattern):
-      // Reconcile against browser e.touches so leaked pointers can never lock movement or snap-drill.
-      let pinchStartDist = 0;
-      let pinchStartZoom = 1.0;
-      const pinchStageEl = document.getElementById('stage-area');
-      if (pinchStageEl) {
-        pinchStageEl.addEventListener('touchstart', e => {
-          if (e.touches && e.touches.length === 2 && this.app && this.app.renderer3d && this.app.renderMode === '3d') {
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            pinchStartDist = Math.hypot(dx, dy) || 1;
-            pinchStartZoom = this.app.renderer3d.userZoom || 1.0;
-            this.clearInput();
-          }
-        }, { passive: true });
-
-        pinchStageEl.addEventListener('touchmove', e => {
-          if (e.touches && e.touches.length === 2 && pinchStartDist > 0 && this.app && this.app.renderer3d && this.app.renderMode === '3d') {
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            const dist = Math.hypot(dx, dy);
-            const scale = dist / pinchStartDist;
-            this.app.renderer3d.setUserZoom(pinchStartZoom * scale);
-          }
-        }, { passive: true });
-      }
-
+      // iOS Safari ghost-touch reconciliation (Tiberium Watch fix(ios) pattern)
       const reconcileOnZeroTouches = e => {
-        if (!e.touches || e.touches.length < 2) pinchStartDist = 0;
         if (!e.touches || e.touches.length === 0) {
           if (this._snapPointerId !== null || (this.provider && this.provider.activePointerId !== null)) {
-            this.clearInput();
+            this._snapPointerId = null;
+            if (this.provider) this.provider.reset();
+            if (this.bridge) this.bridge.clear();
           }
         }
       };
       window.addEventListener('touchend', reconcileOnZeroTouches, { passive: true });
-      window.addEventListener('touchcancel', () => {
-        pinchStartDist = 0;
-        this.clearInput();
-      }, { passive: true });
+      window.addEventListener('touchcancel', () => this.clearInput(), { passive: true });
     }
 
     renderVisualFeedback(vis) {
@@ -1040,12 +1064,22 @@
       if (!this.isMobile || !this.bridge || !this.app) return false;
       if (!this.canAcceptGameplayTouch()) return false;
 
-      return this.bridge.processFrame(
+      const snapActive = this.provider ? this.provider.snapHeld : this.app.snapHeld;
+      const acted = this.bridge.processFrame(
         now,
         this.app.engine,
-        this.provider ? this.provider.snapHeld : this.app.snapHeld,
+        snapActive,
         (dir, snap) => this.app.executeMoveCommand(dir, snap)
       );
+      if (acted && snapActive) {
+        if (this._snapPointerId !== null) {
+          this._snapUsedDuringHold = true;
+        } else {
+          // Auto-disarm 1-handed tap-toggle Snap after performing a clean snap-drill!
+          this.setMobileSnapHeld(false);
+        }
+      }
+      return acted;
     }
   }
 

@@ -966,7 +966,52 @@ test('Mobile Controls: Engine cooldown paces Aero/Sparky holds & acceptance-anch
 require(path.join(__dirname, '..', 'js', 'i18n.js'));
 require(path.join(__dirname, '..', 'js', 'tutorial.js'));
 require(path.join(__dirname, '..', 'js', 'net.js'));
+require(path.join(__dirname, '..', 'js', 'endless.js'));
 const { isAllowedRelPath } = require(path.join(__dirname, '..', 'server.js'));
+
+test('V2 Ultra 2D Gameplay: Argon Chain-Combo, Hit-Stop & Tread Marks', () => {
+  const engine = new EngineClass();
+  engine.loadLevel({
+    id: 994,
+    name: 'Test Combo & HitStop',
+    gemsRequired: 3,
+    lavaSpeed: 2.0,
+    grid: [
+      '#######',
+      '#M***X#',
+      '#######'
+    ]
+  });
+  assert.strictEqual(engine.tryMinerAction('RIGHT'), true);
+  assert.strictEqual(engine.comboCount, 1);
+  assert.strictEqual(engine.score, 100);
+  engine.miner.moveCooldown = 0;
+  assert.strictEqual(engine.tryMinerAction('RIGHT'), true);
+  assert.strictEqual(engine.comboCount, 2);
+  assert.strictEqual(engine.score, 300);
+  engine.miner.moveCooldown = 0;
+  assert.strictEqual(engine.tryMinerAction('RIGHT'), true);
+  assert.strictEqual(engine.comboCount, 3);
+  assert.strictEqual(engine.exitOpen, true);
+  assert.ok(engine.hitStopTimer > 0, '3x combo / exit unlock should trigger tactile hit-stop');
+  assert.ok(engine.treadMarks.length >= 1, 'Excavating should leave tread marks');
+});
+
+test('V2 Endless Descent: deterministic Daily Seed levels & Roguelite Upgrade Draft', () => {
+  const { ArgonEndless, generateDepthLevel } = global.window.ArgonEndless;
+  const lvlA = generateDepthLevel(1, 'DAILY-2026-12-12');
+  const lvlB = generateDepthLevel(1, 'DAILY-2026-12-12');
+  assert.deepStrictEqual(lvlA.grid, lvlB.grid, 'Daily Seed must generate identical caverns');
+  assert.ok(lvlA.gemsRequired >= 5 && lvlA.isEndless === true);
+
+  const run = new ArgonEndless();
+  run.startRun(true);
+  const picks = run.rollUpgradeChoices();
+  assert.strictEqual(picks.length, 3);
+  const nextLvl = run.applyUpgradeAndAdvance('thermal_plate');
+  assert.strictEqual(nextLvl.depth, 2);
+  assert.strictEqual(run.upgrades.bonusShields, 1);
+});
 
 test('V2 Softlock Detector: detects insufficient gems and clears on Chrono-Rewind', () => {
   const engine = new EngineClass();

@@ -136,11 +136,30 @@
     constructor() {
       this.selectedRobot = 'robot1';
       this.onMinerAction = null;
+      this.runUpgrades = null; // Roguelite carry-over modifiers for Endless Descent
       this.resetState();
     }
 
     getRobotSpec() {
-      return ROBOT_SPECS[this.selectedRobot] || ROBOT_SPECS.robot1;
+      const base = ROBOT_SPECS[this.selectedRobot] || ROBOT_SPECS.robot1;
+      const up = this.runUpgrades;
+      if (!up) return base;
+      const digMult = up.drillSpeedMult || 1.0;
+      const moveMult = up.moveSpeedMult || 1.0;
+      return {
+        ...base,
+        stepTime: Math.max(0.062, base.stepTime / moveMult),
+        digTime: Math.max(0.055, base.digTime / digMult),
+        pushTime: Math.max(0.075, base.pushTime / moveMult),
+        wobbleDuration: base.wobbleDuration + (up.extraWobble || 0),
+        startingBombs: (base.startingBombs || 0) + (up.bonusBombs || 0),
+        startingShields: (base.startingShields || 0) + (up.bonusShields || 0),
+        tractorRange: (base.tractorRange || 0) + (up.tractorBonus || 0)
+      };
+    }
+
+    setRunUpgrades(upgrades) {
+      this.runUpgrades = upgrades ? { ...upgrades } : null;
     }
 
     setRobotId(id) {
@@ -193,8 +212,10 @@
         holdingWeight: false,
         bombs: spec ? spec.startingBombs : 0,
         shields: spec ? spec.startingShields : 0,
-        superCharges: 1,
-        invulnTimer: 0
+        superCharges: 1 + (this.runUpgrades && this.runUpgrades.bonusSuper ? this.runUpgrades.bonusSuper : 0),
+        invulnTimer: 0,
+        squashX: 1,
+        squashY: 1
       };
 
       this.hasPlayerActed = false;
@@ -213,17 +234,37 @@
       this.lavaSpeed = 2.0;
       this.screenShake = 0;
       this.screenFlash = 0;
+      this.recoilX = 0;
+      this.recoilY = 0;
+      this.hitStopTimer = 0;
+      this.comboCount = 0;
+      this.comboTimer = 0;
+      this.maxCombo = 0;
+      this.score = 0;
+      this.treadMarks = []; // Recent rover excavation trail { x, y, life, maxLife }
       this.nearMissTimer = 0;
       this.deathReason = '';
       this.levelMeta = null;
       this.rewindHistory = [];
       this.rewindSnapshotTimer = 0;
-      this.rewindsLeft = 3;
+      this.rewindsLeft = 3 + (this.runUpgrades && this.runUpgrades.bonusRewinds ? this.runUpgrades.bonusRewinds : 0);
       this.rewindsUsed = 0;
       this.softlockState = { softlocked: false, reason: null, remaining: 0 };
       this._softlockTimer = 0;
       this.coopMiner = null;
       this.netPings = [];
+    }
+
+    triggerHitStop(sec = 0.038, recoilDx = 0, recoilDy = 0) {
+      this.hitStopTimer = Math.max(this.hitStopTimer || 0, Math.min(0.085, sec));
+      this.recoilX += recoilDx;
+      this.recoilY += recoilDy;
+    }
+
+    pushTreadMark(x, y) {
+      if (!this.treadMarks) this.treadMarks = [];
+      this.treadMarks.push({ x, y, life: 7.5, maxLife: 7.5 });
+      if (this.treadMarks.length > 48) this.treadMarks.shift();
     }
 
     setTerrainTile(x, y, tile) {
@@ -727,11 +768,16 @@
         this.miner.isDrilling = 0.14;
         this.miner.drillTargetX = nx;
         this.miner.drillTargetY = ny;
+        this.miner.squashX = dir.dx !== 0 ? 1.2 : 0.86;
+        this.miner.squashY = dir.dy !== 0 ? 1.2 : 0.86;
+        this.recoilX += dir.dx * 0.08;
+        this.recoilY += dir.dy * 0.08;
         this.spawnDirtParticles(nx, ny, dir.dx, dir.dy);
         if (window.ArgonAudio) window.ArgonAudio.playDig();
         if (this.onMinerAction) this.onMinerAction('dig');
 
         if (!snapOnly) {
+          this.pushTreadMark(this.miner.x, this.miner.y);
           this.miner.x = nx;
           this.miner.y = ny;
           this.handleMinerFloorTriggers(dir);
@@ -777,6 +823,9 @@
           this.hasPlayerActed = true;
           this.collectGem(targetEnt);
           if (!snapOnly) {
+            this.pushTreadMark(this.miner.x, this.miner.y);
+            this.miner.squashX = dir.dx !== 0 ? 1.18 : 0.88;
+            this.miner.squashY = dir.dy !== 0 ? 1.18 : 0.88;
             this.miner.x = nx;
             this.miner.y = ny;
             this.handleMinerFloorTriggers(dir);
@@ -948,6 +997,9 @@
       }
 
       this.hasPlayerActed = true;
+      this.pushTreadMark(this.miner.x, this.miner.y);
+      this.miner.squashX = dir.dx !== 0 ? 1.14 : 0.9;
+      this.miner.squashY = dir.dy !== 0 ? 1.14 : 0.9;
       this.miner.x = nx;
       this.miner.y = ny;
       this.miner.moveCooldown = spec.stepTime;
@@ -1422,29 +1474,43 @@
       if (!gemEnt || gemEnt.dead) return;
       gemEnt.dead = true;
       this.gemsCollected++;
-      this.spawnSparkleParticles(gemEnt.x, gemEnt.y, '#00e5ff', 15);
-      this.addFloatingText(gemEnt.x, gemEnt.y, '+1 ARGON', '#00e5ff');
+
+      // Argon Chain-Combo & Momentum Multiplier!
+      this.comboCount = this.comboTimer > 0 ? this.comboCount + 1 : 1;
+      this.comboTimer = 3.3;
+      if (this.comboCount > this.maxCombo) this.maxCombo = this.comboCount;
+      const pts = 100 * this.comboCount;
+      this.score += pts;
+
+      this.spawnSparkleParticles(gemEnt.x, gemEnt.y, this.comboCount >= 3 ? '#ffea00' : '#00e5ff', this.comboCount >= 3 ? 22 : 16);
+      const label = this.comboCount >= 2 ? `+1 ARGON ×${this.comboCount}!` : '+1 ARGON';
+      this.addFloatingText(gemEnt.x, gemEnt.y, label, this.comboCount >= 3 ? '#ffea00' : '#00e5ff');
+      if (this.comboCount >= 3) {
+        this.triggerHitStop(0.022);
+      }
       if (window.ArgonAudio) window.ArgonAudio.playGemCollect();
 
-      // Recharge +1 Overdrive Superpower every 5 Argon Gems collected!
-      if (this.gemsCollected > 0 && this.gemsCollected % 5 === 0) {
+      // Recharge +1 Overdrive Superpower every 5 Argon Gems collected OR on a 5× Combo Surge!
+      if ((this.gemsCollected > 0 && this.gemsCollected % 5 === 0) || (this.comboCount > 0 && this.comboCount % 5 === 0)) {
         this.miner.superCharges = (this.miner.superCharges || 0) + 1;
         this.addFloatingText(this.miner.x, this.miner.y, '⚡ +1 OVERDRIVE SUPER!', '#ffea00');
+        this.shockwaves.push({ x: this.miner.x + 0.5, y: this.miner.y + 0.5, r: 0.15, maxR: 2.6, alpha: 0.9, color: '#ffea00' });
       }
 
       if (!this.exitOpen && this.gemsCollected >= this.gemsRequired) {
         this.exitOpen = true;
         this.syncAudioExitMode();
-        this.screenShake = Math.max(this.screenShake, 0.35);
-        this.screenFlash = 0.45;
+        this.triggerHitStop(0.05);
+        this.screenShake = Math.max(this.screenShake, 0.38);
+        this.screenFlash = 0.48;
         if (window.ArgonAudio) window.ArgonAudio.playExitUnlock();
         // Find exit to spawn unlock shockwave
         for (let y = 0; y < this.rows; y++) {
           for (let x = 0; x < this.cols; x++) {
             if (this.terrain[y][x] === TILE.EXIT) {
               this.addFloatingText(x, y, 'EXIT UNSEALED!', '#00e676');
-              this.spawnSparkleParticles(x, y, '#00e676', 26);
-              this.shockwaves.push({ x: x + 0.5, y: y + 0.5, r: 0.2, maxR: 4.5, alpha: 1, color: '#00e676' });
+              this.spawnSparkleParticles(x, y, '#00e676', 28);
+              this.shockwaves.push({ x: x + 0.5, y: y + 0.5, r: 0.2, maxR: 4.8, alpha: 1, color: '#00e676' });
             }
           }
         }
@@ -1464,6 +1530,36 @@
       }
       if (this.nearMissTimer > 0) {
         this.nearMissTimer = Math.max(0, this.nearMissTimer - clampedDt * 1.8);
+      }
+
+      // Smooth recoil & miner squash/stretch recovery
+      const recDecay = Math.min(1, clampedDt * 16);
+      this.recoilX *= (1 - recDecay);
+      this.recoilY *= (1 - recDecay);
+      if (Math.abs(this.recoilX) < 0.002) this.recoilX = 0;
+      if (Math.abs(this.recoilY) < 0.002) this.recoilY = 0;
+      if (this.miner) {
+        this.miner.squashX += (1 - (this.miner.squashX || 1)) * Math.min(1, clampedDt * 18);
+        this.miner.squashY += (1 - (this.miner.squashY || 1)) * Math.min(1, clampedDt * 18);
+      }
+
+      // Decay Argon Combo timer & tunnel tread marks
+      if (this.comboTimer > 0) {
+        this.comboTimer = Math.max(0, this.comboTimer - clampedDt);
+        if (this.comboTimer === 0) this.comboCount = 0;
+      }
+      if (this.treadMarks && this.treadMarks.length > 0) {
+        for (let i = this.treadMarks.length - 1; i >= 0; i--) {
+          this.treadMarks[i].life -= clampedDt;
+          if (this.treadMarks[i].life <= 0) this.treadMarks.splice(i, 1);
+        }
+      }
+
+      // Tactile Hit-Stop micro-freeze (keeps particles/shockwaves alive for juicy impact feel)
+      if (this.hitStopTimer > 0) {
+        this.hitStopTimer = Math.max(0, this.hitStopTimer - clampedDt);
+        this.updateEffects(clampedDt * 0.35);
+        return;
       }
 
       // Freeze gameplay simulation once the level is won or lost (keep visual FX animating)

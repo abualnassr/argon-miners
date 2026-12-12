@@ -8,26 +8,19 @@ const DIST = path.join(ROOT, 'dist');
 const ROOT_FILES = ['index.html', 'manifest.json', 'sw.js'];
 const CSS_FILES = ['css/style.css'];
 const JS_FILES = [
-  'js/three-boot.js',
   'js/i18n.js',
   'js/eva.js',
   'js/tutorial.js',
   'js/assets-http.js',
   'js/audio.js',
   'js/levels.js',
+  'js/endless.js',
   'js/engine.js',
-  'js/glb-loader.js',
   'js/renderer.js',
-  'js/renderer3d.js',
   'js/net.js',
   'js/editor.js',
   'js/mobile-controls.js',
   'js/main.js'
-];
-const VENDOR_FILES = [
-  'vendor/three.module.min.js',
-  'vendor/meshopt_decoder.js',
-  'vendor/LICENSE-three.txt'
 ];
 const ICON_FILES = [
   'assets/icons/icon-192.png',
@@ -68,7 +61,6 @@ const PRODUCTION_FILES = [
   ...ROOT_FILES,
   ...CSS_FILES,
   ...JS_FILES,
-  ...VENDOR_FILES,
   ...ICON_FILES,
   ...SPRITE_KEYS.map(k => `assets/sprites/${k}.png`)
 ];
@@ -113,12 +105,11 @@ function build() {
     totalBytes += fs.statSync(dst).size;
   }
 
-  // Copy PBR GLB models + manifest and v1/ classic archive
-  totalBytes += copyDirRecursive(path.join(ROOT, 'assets', 'models'), path.join(DIST, 'assets', 'models'));
+  // Copy v1/ classic archive
   totalBytes += copyDirRecursive(path.join(ROOT, 'v1'), path.join(DIST, 'v1'));
 
   const mb = (totalBytes / (1024 * 1024)).toFixed(2);
-  console.log(`Built dist/ Argon Miners 2.0 (${mb} MB, including vendor/, assets/models/, and v1/ archive). Preserved dist/.netlify.`);
+  console.log(`Built dist/ Argon Miners 2.0 Ultra 2D (${mb} MB, including v1/ archive). Preserved dist/.netlify.`);
 }
 
 build();

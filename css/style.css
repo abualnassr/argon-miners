@@ -2076,3 +2076,120 @@ body.rtl-mode .hud-right {
   }
 }
 
+
+
+/* ==================== MOBILE BROWSER ERGONOMICS & 100dvh LOCK ==================== */
+html, body.mobile-platform {
+  height: 100dvh;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Bigger, forgiving portrait D-Pad & crisp Floating Stick deck */
+@media (orientation: portrait) {
+  body.mobile-platform .dpad-cluster {
+    width: 164px;
+    height: 164px;
+    padding: 8px;
+  }
+  body.mobile-platform .dpad-btn {
+    width: 54px;
+    height: 54px;
+    font-size: 1.35rem;
+    border-radius: 14px;
+    border-width: 2px;
+  }
+  body.mobile-platform .dpad-up { top: 2px; left: 55px; }
+  body.mobile-platform .dpad-down { bottom: 2px; left: 55px; }
+  body.mobile-platform .dpad-left { left: 2px; top: 55px; }
+  body.mobile-platform .dpad-right { right: 2px; top: 55px; }
+  body.mobile-platform .dpad-center {
+    top: 60px;
+    left: 60px;
+    width: 44px;
+    height: 44px;
+  }
+  body.mobile-platform.mobile-mode-swipe #touch-controls {
+    min-height: 152px;
+    background: linear-gradient(180deg, rgba(8, 15, 30, 0.25), rgba(8, 15, 30, 0.85));
+    border-top: 1px solid rgba(0, 229, 255, 0.22);
+  }
+  body.mobile-platform.mobile-mode-swipe .touch-right-cluster {
+    width: 100%;
+    max-width: 100%;
+  }
+  body.mobile-platform.mobile-mode-swipe .touch-action-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  body.mobile-platform.mobile-mode-pad .touch-right-cluster {
+    flex: 1;
+    max-width: 205px;
+  }
+  body.mobile-platform.mobile-mode-pad .touch-action-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  body.mobile-platform.mobile-mode-pad #touch-snap-btn {
+    grid-column: 1 / -1;
+    order: 10;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  body.mobile-platform:not(.editor-mode) #touch-retry-btn,
+  body.mobile-platform:not(.editor-mode) #touch-mode-btn {
+    grid-column: auto !important;
+  }
+  body.mobile-platform:not(.editor-mode) #touch-mode-btn small {
+    display: none;
+  }
+}
+
+/* Endless Descent Upgrade Draft Cards */
+.upgrade-draft-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.upgrade-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 18px 14px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(15, 25, 48, 0.92), rgba(8, 13, 28, 0.96));
+  border: 1.5px solid rgba(0, 229, 255, 0.35);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.upgrade-card:hover {
+  transform: translateY(-3px);
+  border-color: #ffea00;
+  box-shadow: 0 10px 28px rgba(255, 214, 0, 0.22);
+}
+.upgrade-card-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+.upgrade-card-title {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #ffea00;
+}
+.upgrade-card-desc {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  line-height: 1.4;
+}

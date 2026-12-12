@@ -26,7 +26,11 @@
     'Argon Miners': 'منقبو الأرجون',
     'ARGON MINERS': 'منقبو الأرجون',
     'DEEP CORE EXCAVATION SIMULATOR': 'محاكي التنقيب في الأعماق السحيقة',
-    'ARGON MINERS 2.0 • 2.5D PBR DIORAMA': 'منقبو الأرجون 2.0 • مجسم ثلاثي الأبعاد',
+    'ARGON MINERS 2.0 • ULTRA 2D EDITION': 'منقبو الأرجون 2.0 • النسخة الثنائية المطوّرة',
+    '🔥 Endless Descent': '🔥 هبوط لا نهائي',
+    '📅 Daily Run': '📅 تحدي اليوم',
+    'CHOOSE A RIG UPGRADE': 'اختر ترقية للحفارة',
+    'Ultra 2D': 'ثنائي فائق',
     'Read the terrain → Dig the earth → Disturb the weight above you → Grab the glowing Argon crystals → Escape what you set off.':
       'اقرأ التضاريس ← احفر الأرض ← حرّك الصخور فوقك ← اجمع بلورات الأرجون المتوهجة ← اهرب مما أطلقته!',
     '▶ Launch Expedition': '▶ ابدأ الرحلة',

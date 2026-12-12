@@ -117,40 +117,49 @@ async function runQA() {
     await send('Page.enable');
     await send('Runtime.enable');
 
-    // 1. Desktop 3D Live Diorama Title Screen (wait for Meshy-6 GLB Wave 1 + 2 streaming)
+    // 1. Desktop Ultra 2D Title Screen
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `${baseUrl}/` });
-    await sleep(3200);
-    const info1 = await evalJS(`({ hasThree: Boolean(window.THREE), mode: window.game && window.game.renderMode, ready3d: Boolean(window.game && window.game.renderer3d && window.game.renderer3d.ready), glbLoaded: window.ArgonGLB ? window.ArgonGLB.loadedCount : 0, glbTotal: window.ArgonGLB ? window.ArgonGLB.totalCount : 0 })`);
+    await sleep(1600);
+    const info1 = await evalJS(`({ mode: window.game && window.game.renderMode, endlessReady: Boolean(window.ArgonEndless) })`);
     console.log('  [STATE]', JSON.stringify(info1));
-    await shot('01_title_3d', 1280, 800);
+    await shot('01_title_2d', 1280, 800);
 
-    // 2. Desktop 2.5D PBR Diorama Gameplay (click Launch Expedition & dig 2 tiles)
+    // 2. Desktop Ultra 2D Gameplay (dig & trigger combo + wobbling boulder danger telegraph!)
     await evalJS(`document.getElementById('title-play-btn').click()`);
-    await sleep(900);
-    await evalJS(`window.game.engine.tryMinerAction('RIGHT', false); window.game.engine.miner.moveCooldown = 0; window.game.engine.tryMinerAction('RIGHT', false);`);
     await sleep(600);
-    await shot('02_gameplay_3d', 1280, 800);
+    await evalJS(`
+      const e = window.game.engine;
+      e.tryMinerAction('RIGHT', false); e.miner.moveCooldown = 0;
+      e.tryMinerAction('RIGHT', false); e.miner.moveCooldown = 0;
+      e.tryMinerAction('RIGHT', false); e.miner.moveCooldown = 0;
+      e.tryMinerAction('DOWN', false);
+    `);
+    await sleep(500);
+    await shot('02_gameplay_ultra2d', 1280, 800);
 
-    // 3. Desktop 2D HD Classic Mode + Softlock Banner check
-    await evalJS(`window.game.setRenderMode('sprites', false)`);
-    await sleep(400);
-    await shot('03_gameplay_2d', 1280, 800);
+    // 3. Endless Descent Roguelite Mode (Daily Seed Depth 1)
+    await evalJS(`window.game.startEndlessRun(true)`);
+    await sleep(500);
+    await shot('03_endless_daily', 1280, 800);
 
     // 4. Desktop Arabic RTL + P2P Multiplayer Modal
-    await evalJS(`window.game.setRenderMode('3d', false); window.ArgonI18n.setLang('ar'); window.game.openModal('p2p-overlay');`);
-    await sleep(500);
+    await evalJS(`window.ArgonI18n.setLang('ar'); window.game.openModal('p2p-overlay');`);
+    await sleep(450);
     await shot('04_arabic_rtl_p2p', 1280, 800);
 
-    // 5. Mobile Portrait (390x844) with ?mobile=1
+    // 5. Mobile Portrait (390x844) with Floating Thumbstick default (?mobile=1)
     await send('Page.navigate', { url: `${baseUrl}/?mobile=1&lang=en` });
-    await sleep(1600);
+    await sleep(1200);
     await evalJS(`document.getElementById('title-play-btn').click()`);
-    await sleep(700);
-    await shot('05_mobile_portrait', 390, 844, true);
+    await sleep(600);
+    await shot('05_mobile_portrait_stick', 390, 844, true);
 
-    // 6. Mobile Landscape (844x390) with ?mobile=1
-    await shot('06_mobile_landscape', 844, 390, true);
+    // 6. Mobile Portrait (390x844) switched to Oversized D-Pad + Landscape (844x390)
+    await evalJS(`window.game.mobileControls && window.game.mobileControls.setControlMode('pad')`);
+    await sleep(450);
+    await shot('06_mobile_portrait_pad', 390, 844, true);
+    await shot('07_mobile_landscape_pad', 844, 390, true);
 
     if (errors.length > 0) {
       console.error('\n[CDP QA FAILED] Console/Runtime errors detected:');

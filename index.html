@@ -43,6 +43,10 @@
           <span class="stat-icon">🧨</span>
           <span class="stat-value" id="hud-bombs">0</span>
         </div>
+        <div class="hud-stat" id="hud-combo-box" style="display:none; border-color:rgba(255,214,0,0.65); background:rgba(255,171,0,0.14);" title="Active Argon Combo Multiplier">
+          <span class="stat-icon">🔥</span>
+          <span class="stat-value" id="hud-combo" style="color:#ffea00;">×2</span>
+        </div>
         <div class="hud-stat">
           <span class="stat-label">Time</span>
           <span class="stat-value" id="hud-time">00:00</span>
@@ -75,8 +79,8 @@
         <button class="hud-btn" id="btn-robot-select" title="Switch Robotic Miner & Special Perk (C)">
           <span>🤖</span><span class="btn-label" id="robot-select-label"> Rusty</span>
         </button>
-        <button class="hud-btn" id="btn-art-mode" title="Switch Render Engine: 3D PBR Diorama / 2D HD / 2D Vector (V)">
-          <span>🎨</span><span class="btn-label" id="art-mode-label"> 3D PBR</span>
+        <button class="hud-btn" id="btn-art-mode" title="Toggle 2D Ultra HD / Vector Art (V)">
+          <span>🎨</span><span class="btn-label" id="art-mode-label"> Ultra 2D</span>
         </button>
         <button class="hud-btn accent" id="btn-p2p" title="Serverless WebRTC P2P Multiplayer (Co-op / 1v1 Race)">
           <span>🌐</span><span class="btn-label" data-i18n=" P2P"> P2P</span>
@@ -122,7 +126,6 @@
 
       <div id="canvas-wrapper">
         <canvas id="game-canvas"></canvas>
-        <canvas id="game-canvas-3d" class="hidden"></canvas>
       </div>
 
       <!-- Live Softlock Warning Banner (Tiberium Watch Anti-Softlock Pattern) -->
@@ -221,7 +224,11 @@
           </button>
           <button class="touch-pill-btn" id="touch-snap-btn">
             <span>⚡ SNAP DRILL</span>
-            <small style="font-size:0.62rem;opacity:0.75;">Hold + Dir</small>
+            <small style="font-size:0.62rem;opacity:0.75;">Tap or Hold</small>
+          </button>
+          <button class="touch-pill-btn" id="touch-mode-btn" style="border-color:rgba(148,163,184,0.45); color:#e2e8f0;">
+            <span>🕹 STICK</span>
+            <small style="font-size:0.62rem;opacity:0.75;">Switch to Pad</small>
           </button>
           <button class="touch-pill-btn bomb-btn" id="touch-bomb-btn" style="display:none;">
             <span>🧨 CHARGE</span>
@@ -242,7 +249,7 @@
     <div id="title-overlay" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Argon Miners Title Screen">
       <div class="modal-card">
         <div class="hero-header">
-          <span class="hero-eyebrow" data-i18n="ARGON MINERS 2.0 • 2.5D PBR DIORAMA">ARGON MINERS 2.0 • 2.5D PBR DIORAMA</span>
+          <span class="hero-eyebrow" data-i18n="ARGON MINERS 2.0 • ULTRA 2D EDITION">ARGON MINERS 2.0 • ULTRA 2D EDITION</span>
           <h1 class="hero-title" data-i18n="ARGON MINERS">ARGON MINERS</h1>
           <p class="hero-subtitle" data-i18n="Read the terrain → Dig the earth → Disturb the weight above you → Grab the glowing Argon crystals → Escape what you set off.">
             Read the terrain &rarr; Dig the earth &rarr; Disturb the weight above you &rarr; Grab the glowing Argon crystals &rarr; Escape what you set off.
@@ -251,11 +258,12 @@
 
         <div class="cta-row">
           <button class="btn-primary" id="title-play-btn" data-i18n="▶ Launch Expedition">▶ Launch Expedition</button>
+          <button class="btn-secondary" id="title-endless-btn" style="border-color:rgba(255,171,0,0.6); color:#ffd54f;" data-i18n="🔥 Endless Descent">🔥 Endless Descent</button>
+          <button class="btn-secondary" id="title-daily-btn" style="border-color:rgba(0,230,118,0.55); color:#69f0ae;" data-i18n="📅 Daily Run">📅 Daily Run</button>
           <button class="btn-secondary" id="title-levels-btn" data-i18n="☰ Campaigns & Levels (7 Campaigns)">☰ Campaigns &amp; Levels (7 Campaigns)</button>
           <button class="btn-secondary" id="title-p2p-btn" data-i18n="🌐 Multiplayer (P2P)">🌐 Multiplayer (P2P)</button>
           <button class="btn-secondary" id="title-bootcamp-btn" data-i18n="🎓 Boot Camp">🎓 Boot Camp</button>
           <button class="btn-secondary" id="title-editor-btn" data-i18n="🛠 Level Workshop">🛠 Level Workshop</button>
-          <a class="btn-secondary" href="v1/" style="text-decoration:none; display:inline-flex; align-items:center;" data-i18n="📦 Classic 2D (v1)">📦 Classic 2D (v1)</a>
         </div>
 
         <!-- 4-Character Robotic Miner & Special Perk Selector -->
@@ -499,9 +507,8 @@
             <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="Switch between 2.5D WebGL PBR Diorama, 2D HD Sprites, or Vector">Switch between 2.5D WebGL PBR Diorama, 2D HD Sprites, or Vector</div>
           </div>
           <select id="setting-render-mode" class="editor-input" style="padding:5px 8px; font-size:0.78rem; cursor:pointer;">
-            <option value="3d">2.5D WebGL PBR Diorama</option>
-            <option value="sprites">2D HD Sprites</option>
-            <option value="vector">2D Vector Art</option>
+            <option value="sprites">2D Ultra HD (Dynamic Lighting)</option>
+            <option value="vector">2D Crisp Vector</option>
           </select>
         </div>
 
@@ -531,8 +538,8 @@
               <div style="font-size:0.72rem; color:var(--text-muted);">Exclusive recognizer: Fixed 4-Button Pad or 4-Way Swipe + Hold</div>
             </div>
             <select id="setting-control-mode" class="editor-input" style="padding:5px 8px; font-size:0.78rem; cursor:pointer;">
-              <option value="pad">4-Button Pad (Default)</option>
-              <option value="swipe">4-Way Swipe + Hold</option>
+              <option value="swipe">Floating Thumbstick (Default)</option>
+              <option value="pad">Oversized 4-Way D-Pad</option>
             </select>
           </div>
 
@@ -613,6 +620,18 @@
       </div>
     </div>
 
+    <!-- ==================== OVERLAY 6: ENDLESS DESCENT RIG UPGRADE DRAFT ==================== -->
+    <div id="upgrade-draft-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Choose Rig Upgrade">
+      <div class="modal-card" style="max-width:680px;">
+        <div style="text-align:center; margin-bottom:14px;">
+          <span class="hero-eyebrow" id="draft-depth-eyebrow">ENDLESS DESCENT • DEPTH 1 CLEARED</span>
+          <h2 style="font-size:1.45rem; font-weight:900; color:#ffea00; margin:4px 0;" data-i18n="CHOOSE A RIG UPGRADE">CHOOSE A RIG UPGRADE</h2>
+          <p id="draft-run-stats" style="font-size:0.8rem; color:var(--text-muted); margin:0;">Score: 0 • Carry-over perks stack for this run</p>
+        </div>
+        <div id="upgrade-draft-cards" class="upgrade-draft-grid"></div>
+      </div>
+    </div>
+
     <!-- ACHIEVEMENTS MODAL -->
     <div id="achievements-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Expedition Achievements">
       <div class="modal-card" style="max-width:560px;">
@@ -640,19 +659,16 @@
     <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite"></div>
   </div>
 
-  <!-- Game Scripts (Argon Miners 2.0: Three.js r170 + Meshopt + GLSL Diorama + WebRTC P2P + EN/AR RTL) -->
-  <script src="vendor/meshopt_decoder.js"></script>
-  <script type="module" src="js/three-boot.js"></script>
+  <!-- Game Scripts (Argon Miners 2.0 Ultra 2D: Zero-Build + Endless Descent + WebRTC P2P + EN/AR RTL) -->
   <script src="js/i18n.js"></script>
   <script src="js/eva.js"></script>
   <script src="js/tutorial.js"></script>
   <script src="js/assets-http.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/levels.js"></script>
+  <script src="js/endless.js"></script>
   <script src="js/engine.js"></script>
-  <script src="js/glb-loader.js"></script>
   <script src="js/renderer.js"></script>
-  <script src="js/renderer3d.js"></script>
   <script src="js/net.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/mobile-controls.js"></script>
