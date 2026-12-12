@@ -31,6 +31,8 @@
       this.isPlayingMusic = false;
       this.exitOpenMode = false;
       this.currentTrack = 0;
+      this.intensity = 0;        // 0..1 adaptive tension (combo / boss / lava / cascades)
+      this.activeBiome = 1;
       this._wasPlayingBeforeHide = false;
       this.loadSettings();
       this.bindLifecycleListeners();
@@ -121,6 +123,15 @@
 
     setExitOpenMode(open) {
       this.exitOpenMode = !!open;
+    }
+
+    setIntensity(level, biomeId = null) {
+      if (Number.isFinite(level)) {
+        this.intensity = Math.max(0, Math.min(1, level));
+      }
+      if (biomeId !== null && biomeId !== undefined) {
+        this.activeBiome = biomeId;
+      }
     }
 
     getTracks() {
@@ -279,7 +290,9 @@
           }
           while (this.nextNoteTime < now + LOOKAHEAD_SEC) {
             const info = this.getCurrentTrackInfo();
-            const stepSec = (this.exitOpenMode ? info.fastMs : info.stepMs) / 1000;
+            const baseMs = this.exitOpenMode ? info.fastMs : info.stepMs;
+            const tempoBoost = 1 - Math.min(0.14, (this.intensity || 0) * 0.14);
+            const stepSec = (baseMs * tempoBoost) / 1000;
             if (!this.muted && this.musicVolume > 0.001) {
               const step = this.musicStep++;
               switch (this.currentTrack) {
@@ -295,6 +308,26 @@
                 case 3:
                   this.playTrack3BioluminescentAbyss(this.nextNoteTime, step, stepSec);
                   break;
+              }
+              // Adaptive Tension Layer: adds driving pulse & high-energy sparkle during Combos / Bosses / Magma!
+              if (this.intensity >= 0.35 && step % 2 === 1 && this.noiseBuffer) {
+                const src = this.ctx.createBufferSource();
+                src.buffer = this.noiseBuffer;
+                const hp = this.ctx.createBiquadFilter();
+                hp.type = 'highpass';
+                hp.frequency.setValueAtTime(6200, this.nextNoteTime);
+                const hg = this.ctx.createGain();
+                hg.gain.setValueAtTime(0.001, this.nextNoteTime);
+                hg.gain.linearRampToValueAtTime(0.055 * this.intensity, this.nextNoteTime + 0.003);
+                hg.gain.exponentialRampToValueAtTime(0.0008, this.nextNoteTime + 0.045);
+                src.connect(hp); hp.connect(hg); hg.connect(this.musicGain);
+                this.autoCleanup(src, [hp, hg]);
+                src.start(this.nextNoteTime, 0.2, 0.05);
+              }
+              if (this.intensity >= 0.65 && step % 4 === 3) {
+                const surgeScale = [587.33, 659.25, 783.99, 880.0, 1046.5];
+                const f = surgeScale[(step >> 2) % surgeScale.length];
+                this.synthNote(this.nextNoteTime, f, 'triangle', 0.08 * this.intensity, 0.14, 3400, true);
               }
             } else {
               this.musicStep++;
@@ -513,22 +546,34 @@
       src.start(now, 0.3, dur + 0.01);
     }
 
-    // ==================== GAMEPLAY SOUND EFFECTS ====================
-    playDig() {
+    // ==================== GAMEPLAY SOUND EFFECTS (BIOME FOLEY + ADAPTIVE) ====================
+    playDig(biomeOverride = null) {
       this.init();
       if (!this.canPlaySfx()) return;
       const now = this.ctx.currentTime;
+      const b = biomeOverride || this.activeBiome || 1;
+
+      // Biome-tuned noise filter & tonal foley
+      const foley = {
+        1: { noiseF: 440,  q: 1.4, oscType: 'triangle', f0: 145, f1: 58  }, // Terracotta crunch
+        2: { noiseF: 1450, q: 3.2, oscType: 'sine',     f0: 520, f1: 280 }, // Cobalt crystal snap
+        3: { noiseF: 680,  q: 1.8, oscType: 'sawtooth', f0: 130, f1: 52  }, // Obsidian basalt crack
+        4: { noiseF: 360,  q: 2.6, oscType: 'sine',     f0: 210, f1: 115 }, // Bio-Spore pop
+        5: { noiseF: 1800, q: 4.5, oscType: 'square',   f0: 390, f1: 220 }, // Brass Foundry clink
+        6: { noiseF: 280,  q: 2.2, oscType: 'sine',     f0: 165, f1: 240 }, // Abyssal bubble-pop
+        7: { noiseF: 2200, q: 3.8, oscType: 'triangle', f0: 660, f1: 310 }  // Astral phase-chirp
+      }[b] || { noiseF: 440, q: 1.4, oscType: 'triangle', f0: 145, f1: 58 };
 
       if (this.noiseBuffer) {
         const src = this.ctx.createBufferSource();
         src.buffer = this.noiseBuffer;
         const flt = this.ctx.createBiquadFilter();
         flt.type = 'bandpass';
-        flt.frequency.setValueAtTime(420 + Math.random() * 160, now);
-        flt.Q.value = 1.4;
+        flt.frequency.setValueAtTime(foley.noiseF + Math.random() * 140, now);
+        flt.Q.value = foley.q;
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(0.30, now + 0.004);
+        g.gain.linearRampToValueAtTime(0.28, now + 0.004);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
         src.connect(flt);
         flt.connect(g);
@@ -539,17 +584,40 @@
 
       const osc = this.ctx.createOscillator();
       const g2 = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(145, now);
-      osc.frequency.exponentialRampToValueAtTime(58, now + 0.075);
+      osc.type = foley.oscType;
+      osc.frequency.setValueAtTime(foley.f0 * (0.94 + Math.random() * 0.12), now);
+      osc.frequency.exponentialRampToValueAtTime(foley.f1, now + 0.075);
       g2.gain.setValueAtTime(0.001, now);
-      g2.gain.linearRampToValueAtTime(0.26, now + 0.004);
+      g2.gain.linearRampToValueAtTime(b === 5 ? 0.14 : 0.24, now + 0.004);
       g2.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
       osc.connect(g2);
       g2.connect(this.sfxGain);
       this.autoCleanup(osc, [g2]);
       osc.start(now);
       osc.stop(now + 0.085);
+    }
+
+    playCascade(count = 2) {
+      this.init();
+      if (!this.canPlaySfx()) return;
+      const now = this.ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      const n = Math.min(notes.length, Math.max(2, count));
+      for (let i = 0; i < n; i++) {
+        const t = now + i * 0.055;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(notes[i], t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.22, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        this.autoCleanup(osc, [g]);
+        osc.start(t);
+        osc.stop(t + 0.25);
+      }
     }
 
     playStep() {

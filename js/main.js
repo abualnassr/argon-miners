@@ -9,7 +9,9 @@
     'settings-overlay',
     'achievements-overlay',
     'p2p-overlay',
-    'upgrade-draft-overlay'
+    'upgrade-draft-overlay',
+    'endless-setup-overlay',
+    'mastery-overlay'
   ];
 
   function safeParseObject(raw) {
@@ -25,13 +27,22 @@
   class ArgonGameApp {
     constructor() {
       this.canvas = document.getElementById('game-canvas');
+      this.fxCanvas = document.getElementById('game-canvas-fx');
       this.engine = new window.ArgonEngine.ArgonEngine();
       this.renderer = new window.ArgonRenderer(this.canvas);
+      this.postfx = (window.ArgonPostFX2D && this.fxCanvas)
+        ? new window.ArgonPostFX2D(this.canvas, this.fxCanvas)
+        : null;
       this.renderMode = 'sprites'; // 'sprites' (Ultra 2D) | 'vector'
       this.net = window.ArgonNet ? window.ArgonNet.instance : null;
       this.endless = window.ArgonEndless ? window.ArgonEndless.instance : null;
       this._prevExitOpen = false;
       this._prevShields = 0;
+      this._pendingSharedGhost = null;
+      this._lastGhostResult = null;
+      this._audioIntensityTimer = 0;
+      this._selectedMutators = new Set();
+      this._deferredInstallPrompt = null;
       this.kbBuffer = null; // 110ms desktop keyboard turn buffer (Celeste-style responsiveness)
       this.editor = new window.ArgonEditor(this);
 
@@ -70,7 +81,8 @@
         dpadPosition: 'left',
         selectedRobot: 'robot1',
         artMode: 'sprites',
-        evaVoice: true
+        evaVoice: true,
+        postFx: true
       };
       this.loadAppSettings();
       if (this.settings.artMode === '3d') {
@@ -106,6 +118,9 @@
       this.syncPersistedPreferences();
       this.updateRobotCardsState();
       this.setRenderMode(this.settings.artMode || 'sprites', false);
+      if (this.postfx) {
+        this.postfx.setEnabled(this.settings.postFx !== false);
+      }
 
       // Load Level 1 in background so Title Screen has a live mine behind it
       this.startCampaignLevel(0, true);
@@ -116,7 +131,7 @@
         setTimeout(() => this.renderer.renderLegendIcons(), 150);
       }
 
-      // Check URL hash for shared custom level
+      // Check URL hash for shared custom level or Speedrun Ghost challenge
       if (window.location.hash && window.location.hash.startsWith('#level=')) {
         const shared = window.ArgonLevels.decodeLevelFromHash(window.location.hash);
         if (shared) {
@@ -124,6 +139,19 @@
           this.startLevelObject(shared);
         } else {
           this.showToast('Shared level link could not be decoded.', '#ff2a54');
+        }
+      } else if (window.location.hash && window.location.hash.startsWith('#ghost=') && window.ArgonGhost) {
+        const sharedGhost = window.ArgonGhost.decodeGhostHash(window.location.hash);
+        if (sharedGhost) {
+          const idx = window.ArgonLevels.CAMPAIGN_LEVELS.findIndex(l => l.id === sharedGhost.levelId);
+          if (idx >= 0) {
+            this._pendingSharedGhost = sharedGhost;
+            this.closeAllModals();
+            this.startCampaignLevel(idx, false);
+            this.showToast(`👻 Racing shared Ghost (${sharedGhost.time.toFixed(1)}s)!`, '#00e5ff', 3600);
+          }
+        } else {
+          this.showToast('Shared Ghost link could not be decoded.', '#ff2a54');
         }
       }
 
@@ -477,6 +505,8 @@
     }
 
     startCampaignLevel(idx, keepTitleOpen = false) {
+      if (this.endless) this.endless.stopRun();
+      this.engine.setRunUpgrades(null);
       const list = window.ArgonLevels.CAMPAIGN_LEVELS;
       this.currentLevelIndex = ((idx % list.length) + list.length) % list.length;
       const lvl = window.ArgonLevels.cloneLevel(list[this.currentLevelIndex]);
@@ -503,7 +533,25 @@
       this.engine.loadLevel(lvlObj);
       this._prevGemsCollected = this.engine.gemsCollected;
       this._prevScreenShake = 0;
+      this._lastGhostResult = null;
       document.getElementById('instant-banner').classList.add('hidden');
+      const shareBtn = document.getElementById('banner-share-btn');
+      if (shareBtn) shareBtn.classList.add('hidden');
+
+      if (window.ArgonGhost) {
+        if (!fromEditorTest && !lvlObj.isEndless && !lvlObj.isCustom) {
+          window.ArgonGhost.beginRun(
+            lvlObj.id,
+            this.engine.selectedRobot,
+            this.engine.miner.x,
+            this.engine.miner.y,
+            this._pendingSharedGhost
+          );
+          this._pendingSharedGhost = null;
+        } else {
+          window.ArgonGhost.activeGhost = null;
+        }
+      }
 
       if (!keepTitleOpen) {
         this.closeAllModals();
@@ -535,6 +583,7 @@
       const subEl = document.getElementById('banner-sub');
       const priBtn = document.getElementById('banner-primary-btn');
       const rewBtn = document.getElementById('banner-rewind-btn');
+      const shareBtn = document.getElementById('banner-share-btn');
       const secBtn = document.getElementById('banner-secondary-btn');
 
       if (state === 'SOFTLOCK') {
@@ -590,16 +639,33 @@
           }
         }
 
-        if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active) {
-          this.endless.recordDepthClear(this.engine.score || 0);
-          banner.classList.add('hidden');
-          this.openUpgradeDraftModal();
-          return;
+        if (shareBtn) {
+          if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active && window.ArgonGhost) {
+            shareBtn.classList.remove('hidden');
+            shareBtn.textContent = '📋 Copy Run Card';
+            shareBtn.onclick = () => {
+              const spec = this.engine.getRobotSpec();
+              const card = window.ArgonGhost.buildDailyScorecard({
+                seed: this.endless.seed,
+                depth: this.endless.depth,
+                score: this.endless.totalScore + (this.engine.score || 0),
+                maxCombo: Math.max(this.endless.maxComboRun || 1, this.engine.maxCombo || 1),
+                robotName: spec ? spec.name : 'Rusty',
+                mutators: this.endless.activeMutators
+              });
+              this.copyTextToClipboard(card, '📋 Run Scorecard copied! Paste anywhere to challenge friends.');
+            };
+          } else {
+            shareBtn.classList.add('hidden');
+          }
         }
 
         if (this.editor.isTesting) {
           secBtn.textContent = '🛠 Back to Editor';
           secBtn.onclick = () => this.editor.returnFromTestPlay();
+        } else if (this.currentLevelObj && this.currentLevelObj.isEndless) {
+          secBtn.textContent = '🔥 Endless Setup';
+          secBtn.onclick = () => this.openEndlessSetupModal();
         } else {
           secBtn.textContent = '☰ Select Level';
           secBtn.onclick = () => this.openLevelSelect();
@@ -640,6 +706,22 @@
           this.saveProgress(this.currentLevelObj.id, this.engine.elapsedTime, starRes.stars);
           this.updateRobotCardsState();
 
+          if (window.ArgonGhost) {
+            const gRes = window.ArgonGhost.finishRun(this.engine.elapsedTime);
+            this._lastGhostResult = gRes;
+            if (shareBtn && gRes && gRes.ghost) {
+              shareBtn.classList.remove('hidden');
+              shareBtn.textContent = gRes.isNewBest ? '👻 Share New Best Ghost' : '👻 Share Ghost';
+              shareBtn.onclick = () => {
+                const hash = window.ArgonGhost.encodeGhostHash(gRes.ghost);
+                if (!hash) return;
+                const isFileProto = window.location.protocol === 'file:' || !window.location.origin || window.location.origin === 'null';
+                const url = isFileProto ? hash : `${window.location.origin}${window.location.pathname}${hash}`;
+                this.copyTextToClipboard(url, '👻 Speedrun Ghost link copied! Send it to race your replay.');
+              };
+            }
+          }
+
           if (this.engine.gemsCollected > 0) {
             this.triggerAchievement('first_gem', '💎 First Strike', 'Extracted your first Argon Gem!');
           }
@@ -656,10 +738,12 @@
           if (camp1Lvls.length > 0 && camp1Lvls.every(l => this.completedLevels[l.id] !== undefined)) {
             this.triggerAchievement('deep_core', '🏆 Subterranean Ace', 'Cleared all 12 sectors of Campaign 1!');
           }
+        } else if (shareBtn) {
+          shareBtn.classList.add('hidden');
         }
 
         if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active) {
-          this.endless.recordDepthClear(this.engine.score || 0);
+          this.endless.recordDepthClear(this.engine.score || 0, this.engine.maxCombo || 1);
           banner.classList.add('hidden');
           this.openUpgradeDraftModal();
           return;
@@ -812,14 +896,7 @@
 
         if (e.code === 'KeyE' && !e.ctrlKey && !e.metaKey) {
           e.preventDefault();
-          if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active) {
-          this.endless.recordDepthClear(this.engine.score || 0);
-          banner.classList.add('hidden');
-          this.openUpgradeDraftModal();
-          return;
-        }
-
-        if (this.editor.isTesting) {
+          if (this.editor.isTesting) {
             this.editor.returnFromTestPlay();
           } else {
             this.editor.openEditor();
@@ -946,13 +1023,6 @@
       });
 
       bindTap('btn-editor', () => {
-        if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active) {
-          this.endless.recordDepthClear(this.engine.score || 0);
-          banner.classList.add('hidden');
-          this.openUpgradeDraftModal();
-          return;
-        }
-
         if (this.editor.isTesting) {
           this.editor.returnFromTestPlay();
         } else if (this.editor.active) {
@@ -1021,12 +1091,14 @@
         const dpadSel = document.getElementById('setting-dpad-pos');
         const joyToggle = document.getElementById('setting-joy-toggle');
         const hapToggle = document.getElementById('setting-haptic-toggle');
+        const fxToggle = document.getElementById('setting-postfx-toggle');
         if (mSlider) mSlider.value = this.settings.musicVolume;
         if (sSlider) sSlider.value = this.settings.sfxVolume;
         if (modeSel) modeSel.value = this.settings.controlMode === 'swipe' ? 'swipe' : 'pad';
         if (dpadSel) dpadSel.value = this.settings.dpadPosition === 'right' ? 'right' : 'left';
         if (joyToggle) joyToggle.checked = this.settings.floatingJoystick;
         if (hapToggle) hapToggle.checked = this.settings.haptics;
+        if (fxToggle) fxToggle.checked = this.settings.postFx !== false;
         const mLabel = document.getElementById('music-vol-label');
         if (mLabel) mLabel.textContent = `${this.settings.musicVolume}%`;
         const sLabel = document.getElementById('sfx-vol-label');
@@ -1112,6 +1184,54 @@
           this.saveAppSettings();
         });
       }
+
+      const fxToggle = document.getElementById('setting-postfx-toggle');
+      if (fxToggle) {
+        fxToggle.checked = this.settings.postFx !== false;
+        fxToggle.addEventListener('change', e => {
+          this.settings.postFx = e.target.checked;
+          if (this.postfx) this.postfx.setEnabled(this.settings.postFx);
+          this.saveAppSettings();
+          this.showToast(
+            this.settings.postFx ? '✨ 2D GPU Bloom & Shockwaves Enabled' : '🎨 Standard 2D Canvas Mode',
+            '#00e5ff',
+            1800
+          );
+        });
+      }
+
+      // Mobile 1-Tap Full-Cavern Overview Peek button
+      bindTap('btn-mobile-peek', () => {
+        this.renderer.peekMode = !this.renderer.peekMode;
+        const peekBtn = document.getElementById('btn-mobile-peek');
+        if (peekBtn) peekBtn.classList.toggle('active', this.renderer.peekMode);
+        this.showToast(
+          this.renderer.peekMode ? '👁 Full Cavern Overview' : '🔍 Auto-Follow Camera',
+          '#00e5ff',
+          1500
+        );
+      });
+
+      // PWA Install Prompt (beforeinstallprompt)
+      window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault();
+        this._deferredInstallPrompt = e;
+        const instBtn = document.getElementById('title-install-btn');
+        if (instBtn) instBtn.classList.remove('hidden');
+      });
+      bindTap('title-install-btn', async () => {
+        if (!this._deferredInstallPrompt) return;
+        try {
+          this._deferredInstallPrompt.prompt();
+          const res = await this._deferredInstallPrompt.userChoice;
+          if (res && res.outcome === 'accepted') {
+            this.showToast('📲 Argon Miners installed!', '#00e676', 2400);
+          }
+        } catch (err) {}
+        this._deferredInstallPrompt = null;
+        const instBtn = document.getElementById('title-install-btn');
+        if (instBtn) instBtn.classList.add('hidden');
+      });
 
       bindTap('setting-reset-progress-btn', () => {
         if (confirm('Are you sure you want to reset all earned stars, achievements, and progress?')) {
@@ -1295,14 +1415,131 @@
       }
     }
 
-    startEndlessRun(isDaily = false) {
+    copyTextToClipboard(text, successMsg = '📋 Copied to clipboard!') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => this.showToast(successMsg, '#00e676', 2800))
+          .catch(() => this.showToast('Copy blocked by browser — try HTTPS.', '#ffab00', 2400));
+      } else {
+        this.showToast(successMsg, '#00e5ff', 2400);
+      }
+    }
+
+    getTotalCampaignStars() {
+      const allLvls = window.ArgonLevels ? window.ArgonLevels.CAMPAIGN_LEVELS : [];
+      return allLvls.reduce((sum, l) => sum + (this.levelStars[l.id] || 0), 0);
+    }
+
+    openEndlessSetupModal() {
+      if (!this.endless || !window.ArgonEndless) return;
+      const listEl = document.getElementById('endless-mutator-list');
+      const multEl = document.getElementById('endless-mult-pill');
+      const isAr = window.ArgonI18n && window.ArgonI18n.isAr();
+
+      const updateMult = () => {
+        let mult = 1.0;
+        for (const m of window.ArgonEndless.MUTATORS) {
+          if (this._selectedMutators.has(m.id)) mult += m.bonus;
+        }
+        if (multEl) multEl.textContent = `Score Multiplier: ${mult.toFixed(2)}×`;
+      };
+
+      if (listEl) {
+        listEl.innerHTML = '';
+        for (const m of window.ArgonEndless.MUTATORS) {
+          const active = this._selectedMutators.has(m.id);
+          const row = document.createElement('div');
+          row.className = 'mutator-row' + (active ? ' active' : '');
+          row.innerHTML = `
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span style="font-size:1.3rem;">${m.icon}</span>
+              <div>
+                <div style="font-size:0.86rem; font-weight:800; color:#fff;">${isAr ? m.nameAr : m.name}</div>
+                <div style="font-size:0.72rem; color:var(--text-muted);">${isAr ? m.descAr : m.desc}</div>
+              </div>
+            </div>
+            <span class="mutator-bonus">+${Math.round(m.bonus * 100)}%</span>
+          `;
+          row.addEventListener('click', () => {
+            if (this._selectedMutators.has(m.id)) this._selectedMutators.delete(m.id);
+            else this._selectedMutators.add(m.id);
+            row.classList.toggle('active', this._selectedMutators.has(m.id));
+            updateMult();
+          });
+          listEl.appendChild(row);
+        }
+      }
+      updateMult();
+      this.openModal('endless-setup-overlay');
+    }
+
+    openMasteryLab() {
+      if (!window.ArgonMastery) return;
+      const totalStars = this.getTotalCampaignStars();
+      const eStats = (this.endless && this.endless.stats) || {};
+      const available = window.ArgonMastery.getAvailableShards(
+        totalStars,
+        eStats.bestDepth || 0,
+        eStats.totalClears || 0
+      );
+      const badge = document.getElementById('mastery-shards-badge');
+      if (badge) badge.textContent = `💠 ${available} Shards`;
+
+      const campToggle = document.getElementById('mastery-campaign-toggle');
+      if (campToggle) campToggle.checked = Boolean(window.ArgonMastery.state.enabledInCampaign);
+
+      const grid = document.getElementById('mastery-nodes-grid');
+      const isAr = window.ArgonI18n && window.ArgonI18n.isAr();
+      if (grid) {
+        grid.innerHTML = '';
+        for (const node of window.ArgonMastery.NODES) {
+          const unlocked = window.ArgonMastery.isUnlocked(node.robotId);
+          const canAfford = !unlocked && available >= node.cost;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'upgrade-card' + (unlocked ? ' unlocked' : '');
+          card.innerHTML = `
+            <div class="upgrade-card-icon">${node.icon}</div>
+            <div class="upgrade-card-title">${isAr ? node.titleAr : node.title}</div>
+            <div class="upgrade-card-desc">${isAr ? node.descAr : node.desc}</div>
+            <div style="margin-top:8px; font-size:0.74rem; font-weight:900; color:${unlocked ? '#69f0ae' : (canAfford ? '#00e5ff' : '#94a3b8')};">
+              ${unlocked ? '✓ MK.II ACTIVE' : `💠 Unlock (${node.cost} Shards)`}
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            if (unlocked) {
+              this.showToast(`${node.icon} ${node.title} is already unlocked!`, '#69f0ae', 1800);
+              return;
+            }
+            const res = window.ArgonMastery.unlock(node.robotId, available);
+            if (res.ok) {
+              if (window.ArgonAudio) window.ArgonAudio.playPowerupChime();
+              this.setRobotCharacter(this.settings.selectedRobot || 'robot1', true);
+              this.showToast(`🧬 Unlocked ${node.title}!`, '#ea80fc', 2800);
+              this.openMasteryLab();
+            } else {
+              this.showToast(`Need ${node.cost} Core Shards (you have ${available}). Earn Stars or Endless Depths!`, '#ffab00', 2600);
+            }
+          });
+          grid.appendChild(card);
+        }
+      }
+      this.openModal('mastery-overlay');
+    }
+
+    startEndlessRun(isDaily = false, mutators = null) {
       if (!this.endless) return;
       this.closeAllModals();
       if (this.editor && this.editor.active) this.editor.closeEditor();
-      const lvl = this.endless.startRun(isDaily);
+      const chosen = Array.isArray(mutators) ? mutators : Array.from(this._selectedMutators || []);
+      const lvl = this.endless.startRun(isDaily, chosen);
       this.engine.setRunUpgrades(this.endless.upgrades);
       this.startLevelObject(lvl, false);
-      const label = isDaily ? `📅 Daily Deep-Core (${lvl.seed})` : `🔥 Endless Descent — Depth 1`;
+      const mult = this.endless.getScoreMultiplier();
+      const multStr = mult > 1 ? ` (${mult.toFixed(2)}× Score)` : '';
+      const label = isDaily
+        ? `📅 Daily Deep-Core (${lvl.seed})${multStr}`
+        : `🔥 Endless Descent — Depth 1${multStr}`;
       this.showToast(label, '#ffea00', 2600);
     }
 
@@ -1311,17 +1548,22 @@
       const choices = this.endless.rollUpgradeChoices();
       const i18n = window.ArgonI18n;
       const isAr = i18n && i18n.isAr();
+      const isBossDraft = this.endless.depth % 5 === 0;
       const eye = document.getElementById('draft-depth-eyebrow');
       const stats = document.getElementById('draft-run-stats');
       const grid = document.getElementById('upgrade-draft-cards');
-      if (eye) eye.textContent = `ENDLESS DESCENT • DEPTH ${this.endless.depth} CLEARED!`;
-      if (stats) stats.textContent = `Total Score: ${this.endless.totalScore} • Best Depth: ${this.endless.stats.bestDepth}`;
+      if (eye) {
+        eye.textContent = isBossDraft
+          ? `🏆 BOSS DEPTH ${this.endless.depth} CLEARED • EPIC RELIC DRAFT!`
+          : `ENDLESS DESCENT • DEPTH ${this.endless.depth} CLEARED!`;
+      }
+      if (stats) stats.textContent = `Total Score: ${this.endless.totalScore.toLocaleString()} (${this.endless.getScoreMultiplier().toFixed(2)}×) • Best Depth: ${this.endless.stats.bestDepth}`;
       if (grid) {
         grid.innerHTML = '';
         for (const up of choices) {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'upgrade-card';
+          btn.className = 'upgrade-card' + (up.epic ? ' epic' : '');
           const ico = document.createElement('div');
           ico.className = 'upgrade-card-icon';
           ico.textContent = up.icon;
@@ -1403,9 +1645,24 @@
       });
       bind('softlock-retry-btn', () => this.restartCurrentLevel());
 
-      // Interactive 5-Step Boot-Camp + Endless Descent / Daily Run
-      bind('title-endless-btn', () => this.startEndlessRun(false));
-      bind('title-daily-btn', () => this.startEndlessRun(true));
+      // Interactive 5-Step Boot-Camp + Endless Descent 2.0 / Daily Run + Mastery Lab
+      bind('title-endless-btn', () => this.openEndlessSetupModal());
+      bind('title-daily-btn', () => this.startEndlessRun(true, []));
+      bind('endless-setup-close-btn', () => this.closeAllModals());
+      bind('endless-launch-btn', () => this.startEndlessRun(false, Array.from(this._selectedMutators)));
+      bind('endless-launch-daily-btn', () => this.startEndlessRun(true, Array.from(this._selectedMutators)));
+
+      bind('title-mastery-btn', () => this.openMasteryLab());
+      bind('mastery-close-btn', () => this.closeAllModals());
+      const masteryToggle = document.getElementById('mastery-campaign-toggle');
+      if (masteryToggle && window.ArgonMastery) {
+        masteryToggle.checked = Boolean(window.ArgonMastery.state.enabledInCampaign);
+        masteryToggle.addEventListener('change', e => {
+          window.ArgonMastery.setEnabledInCampaign(e.target.checked);
+          this.setRobotCharacter(this.settings.selectedRobot || 'robot1', true);
+        });
+      }
+
       bind('title-bootcamp-btn', () => {
         this.closeAllModals();
         this.startCampaignLevel(0, false);
@@ -1609,6 +1866,37 @@
       const campaigns = window.ArgonLevels.CAMPAIGNS || [
         { id: 1, title: 'Campaign 1: Deep Core Awakening', shortTitle: 'Campaign 1', subtitle: 'Standard Progression', badge: 'STANDARD' }
       ];
+
+      // Vertical Subterranean Descent Map (Depth 0m -> 6,000m)
+      const shaft = document.getElementById('descent-shaft');
+      if (shaft) {
+        const BIOME_COLORS = {
+          1: '#e0884d',
+          2: '#38bdf8',
+          3: '#f97316',
+          4: '#00e676',
+          5: '#ffd740',
+          6: '#18ffff',
+          7: '#ea80fc'
+        };
+        shaft.innerHTML = '';
+        campaigns.forEach((camp, idx) => {
+          const campLvls = allLvls.filter(l => (l.campaignId || 1) === camp.id);
+          const campStars = campLvls.reduce((sum, l) => sum + (this.levelStars[l.id] || 0), 0);
+          const node = document.createElement('button');
+          node.type = 'button';
+          node.className = 'descent-node' + (camp.id === this.selectedCampaignId ? ' active' : '');
+          const col = BIOME_COLORS[camp.id] || '#00e5ff';
+          node.style.borderLeftColor = col;
+          node.innerHTML = `
+            <span class="descent-depth" style="color:${col};">-${idx * 1000}m</span>
+            <span class="descent-name">${camp.shortTitle || camp.title}</span>
+            <span class="descent-stars">⭐ ${campStars}/${campLvls.length * 3}</span>
+          `;
+          node.addEventListener('click', () => this.openLevelSelect(camp.id));
+          shaft.appendChild(node);
+        });
+      }
 
       if (tabsRow) {
         tabsRow.innerHTML = '';
@@ -1941,11 +2229,37 @@
           }
         }
 
+        // Record Speedrun Ghost keyframe on tile movement
+        if (window.ArgonGhost && this.engine.state === 'PLAYING' && this.currentLevelObj && !this.currentLevelObj.isEndless && !this.currentLevelObj.isCustom) {
+          window.ArgonGhost.recordTick(this.engine.elapsedTime, this.engine.miner.x, this.engine.miner.y);
+        }
+
+        // Adaptive Dynamic Audio Intensity (combo / boss / active lava / cascades)
+        this._audioIntensityTimer += dt;
+        if (this._audioIntensityTimer >= 0.22 && window.ArgonAudio && typeof window.ArgonAudio.setIntensity === 'function') {
+          this._audioIntensityTimer = 0;
+          let intensity = 0;
+          if (this.engine.comboCount >= 3) intensity += Math.min(0.45, this.engine.comboCount * 0.11);
+          if (this.engine.exitOpen) intensity += 0.25;
+          let hasBoss = false, fallingCount = 0;
+          for (let i = 0; i < this.engine.entities.length; i++) {
+            const e = this.engine.entities[i];
+            if (e.type === 'BOSS') hasBoss = true;
+            if (e.state === 'FALLING' || e.state === 'WOBBLING') fallingCount++;
+          }
+          if (hasBoss) intensity += 0.45;
+          if (fallingCount >= 2) intensity += Math.min(0.3, fallingCount * 0.1);
+          window.ArgonAudio.setIntensity(Math.min(1, intensity), this.engine.campaignBiome || 1);
+        }
+
         this.updateHUD();
       }
 
-      // Ultra 2D Orthographic Renderer (60/120 FPS razor-sharp spatial precision!)
+      // Ultra 2D Orthographic Renderer + Optional 2D WebGL Post-FX (Bloom, Shockwaves, Heat Shimmer)
       this.renderer.render(this.engine, dt, isEditingStatic);
+      if (this.postfx) {
+        this.postfx.render(this.engine, dt, isEditingStatic);
+      }
 
       requestAnimationFrame(ts => this.loop(ts));
     }

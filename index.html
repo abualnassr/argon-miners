@@ -97,6 +97,9 @@
         <button class="hud-btn" id="btn-audio" title="Toggle Sound & Synth Music (M)" aria-label="Toggle Sound and Music">
           <span id="audio-icon">🔊</span>
         </button>
+        <button class="hud-btn" id="btn-mobile-peek" title="Toggle Full-Cavern Overview Peek on Mobile" aria-label="Toggle Full-Cavern Overview Peek" style="display:none;">
+          <span>👁</span>
+        </button>
         <button class="hud-btn" id="btn-settings" title="Audio & Gameplay Settings" aria-label="Audio and Gameplay Settings">
           <span>⚙️</span>
         </button>
@@ -126,6 +129,7 @@
 
       <div id="canvas-wrapper">
         <canvas id="game-canvas"></canvas>
+        <canvas id="game-canvas-fx" class="hidden"></canvas>
       </div>
 
       <!-- Live Softlock Warning Banner (Tiberium Watch Anti-Softlock Pattern) -->
@@ -161,6 +165,7 @@
         <div class="banner-actions">
           <button class="btn-primary" id="banner-primary-btn">Retry [R / Space]</button>
           <button class="btn-secondary hidden" id="banner-rewind-btn" style="border-color:#00e5ff; color:#00e5ff;">⏪ Rewind 3s [Z]</button>
+          <button class="btn-secondary hidden" id="banner-share-btn" style="border-color:#ffea00; color:#ffea00;">👻 Share Ghost</button>
           <button class="btn-secondary" id="banner-secondary-btn">Level Select</button>
         </div>
       </div>
@@ -261,9 +266,11 @@
           <button class="btn-secondary" id="title-endless-btn" style="border-color:rgba(255,171,0,0.6); color:#ffd54f;" data-i18n="🔥 Endless Descent">🔥 Endless Descent</button>
           <button class="btn-secondary" id="title-daily-btn" style="border-color:rgba(0,230,118,0.55); color:#69f0ae;" data-i18n="📅 Daily Run">📅 Daily Run</button>
           <button class="btn-secondary" id="title-levels-btn" data-i18n="☰ Campaigns & Levels (7 Campaigns)">☰ Campaigns &amp; Levels (7 Campaigns)</button>
+          <button class="btn-secondary" id="title-mastery-btn" style="border-color:rgba(234,128,252,0.55); color:#ea80fc;" data-i18n="🧬 Mastery Lab">🧬 Mastery Lab</button>
           <button class="btn-secondary" id="title-p2p-btn" data-i18n="🌐 Multiplayer (P2P)">🌐 Multiplayer (P2P)</button>
           <button class="btn-secondary" id="title-bootcamp-btn" data-i18n="🎓 Boot Camp">🎓 Boot Camp</button>
           <button class="btn-secondary" id="title-editor-btn" data-i18n="🛠 Level Workshop">🛠 Level Workshop</button>
+          <button class="btn-secondary hidden" id="title-install-btn" style="border-color:rgba(0,229,255,0.6); color:#00e5ff;">📲 Install App</button>
         </div>
 
         <!-- 4-Character Robotic Miner & Special Perk Selector -->
@@ -448,11 +455,15 @@
           </div>
         </div>
 
-        <!-- 7-Campaign Selector Tabs -->
-        <div class="campaign-tabs-row" id="campaign-tabs-row"></div>
-        <div class="campaign-subtitle-bar" id="campaign-subtitle-bar"></div>
-
-        <div class="levels-grid" id="campaign-levels-grid"></div>
+        <!-- Vertical Subterranean Descent Map + 7-Campaign Strata -->
+        <div class="descent-map-layout">
+          <aside class="descent-shaft" id="descent-shaft" aria-label="Subterranean Descent Map"></aside>
+          <div class="descent-main">
+            <div class="campaign-tabs-row" id="campaign-tabs-row"></div>
+            <div class="campaign-subtitle-bar" id="campaign-subtitle-bar"></div>
+            <div class="levels-grid" id="campaign-levels-grid"></div>
+          </div>
+        </div>
 
         <div id="custom-levels-section" class="hidden" style="margin-top:18px; border-top:1px solid var(--border-subtle); padding-top:14px;">
           <h3 style="font-size:0.95rem; font-weight:800; color:var(--argon-cyan); margin-bottom:10px;">YOUR WORKSHOP LEVELS</h3>
@@ -504,7 +515,7 @@
         <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
           <div>
             <div style="font-size:0.85rem; font-weight:700;" data-i18n="🎨 Render Engine">🎨 Render Engine</div>
-            <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="Switch between 2.5D WebGL PBR Diorama, 2D HD Sprites, or Vector">Switch between 2.5D WebGL PBR Diorama, 2D HD Sprites, or Vector</div>
+            <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="Switch between 2D Ultra HD (Dynamic Lighting) or Crisp Vector">Switch between 2D Ultra HD (Dynamic Lighting) or Crisp Vector</div>
           </div>
           <select id="setting-render-mode" class="editor-input" style="padding:5px 8px; font-size:0.78rem; cursor:pointer;">
             <option value="sprites">2D Ultra HD (Dynamic Lighting)</option>
@@ -521,6 +532,14 @@
             <option value="en">English (LTR)</option>
             <option value="ar">العربية (RTL)</option>
           </select>
+        </div>
+
+        <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-size:0.85rem; font-weight:700;" data-i18n="✨ GPU Bloom & Shockwave Post-FX">✨ GPU Bloom &amp; Shockwave Post-FX</div>
+            <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="2D WebGL HDR glow, magma shimmer & blast warp (pure 2D)">2D WebGL HDR glow, magma shimmer &amp; blast warp (pure 2D)</div>
+          </div>
+          <input type="checkbox" id="setting-postfx-toggle" checked style="width:18px; height:18px; accent-color:var(--argon-cyan); cursor:pointer;" />
         </div>
 
         <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
@@ -632,6 +651,51 @@
       </div>
     </div>
 
+    <!-- ==================== OVERLAY 7: ENDLESS DESCENT MUTATOR SETUP ==================== -->
+    <div id="endless-setup-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Endless Descent Mutators">
+      <div class="modal-card" style="max-width:560px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div>
+            <span class="hero-eyebrow" style="margin-bottom:2px;">ROGUELITE EXPEDITION • BOSS ARENAS EVERY 5 DEPTHS</span>
+            <h3 style="font-size:1.25rem; font-weight:900; color:#ffd54f; margin:0;" data-i18n="🔥 ENDLESS DESCENT SETUP">🔥 ENDLESS DESCENT SETUP</h3>
+          </div>
+          <button class="btn-secondary" id="endless-setup-close-btn" style="padding:6px 12px; font-size:0.8rem;">✕ Close</button>
+        </div>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">
+          Stack optional Risk/Reward Mutators to boost your run score multiplier, or launch clean:
+        </p>
+        <div id="endless-mutator-list" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span id="endless-mult-pill" style="font-size:0.84rem; font-weight:900; color:#ffea00;">Score Multiplier: 1.00×</span>
+          <div style="display:flex; gap:8px;">
+            <button class="btn-secondary" id="endless-launch-daily-btn" style="padding:8px 14px; font-size:0.8rem; border-color:#69f0ae; color:#69f0ae;">📅 Launch Daily Seed</button>
+            <button class="btn-primary" id="endless-launch-btn" style="padding:8px 16px; font-size:0.82rem;">🔥 Launch Descent</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== OVERLAY 8: RIG MASTERY LAB (MK.II PRESTIGE) ==================== -->
+    <div id="mastery-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Rig Mastery Lab">
+      <div class="modal-card" style="max-width:640px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <span class="hero-eyebrow" style="margin-bottom:2px;">SPEND CORE SHARDS FROM STARS &amp; ENDLESS DEPTHS</span>
+            <h3 style="font-size:1.3rem; font-weight:900; color:#ea80fc; margin:0;" data-i18n="🧬 RIG MASTERY LAB">🧬 RIG MASTERY LAB</h3>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="mastery-shards-badge" style="font-size:0.82rem; font-weight:900; color:#00e5ff; background:rgba(0,229,255,0.12); border:1px solid rgba(0,229,255,0.45); padding:5px 11px; border-radius:999px;">💠 0 Shards</span>
+            <button class="btn-secondary" id="mastery-close-btn" style="padding:6px 12px; font-size:0.8rem;">✕ Close</button>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding:8px 12px; border-radius:10px; background:rgba(15,23,42,0.75); border:1px solid var(--border-subtle);">
+          <span style="font-size:0.78rem; color:#cbd5e1;">Apply unlocked Mk.II upgrades in Campaigns</span>
+          <input type="checkbox" id="mastery-campaign-toggle" checked style="width:18px; height:18px; accent-color:#ea80fc; cursor:pointer;" />
+        </div>
+        <div id="mastery-nodes-grid" class="upgrade-draft-grid"></div>
+      </div>
+    </div>
+
     <!-- ACHIEVEMENTS MODAL -->
     <div id="achievements-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Expedition Achievements">
       <div class="modal-card" style="max-width:560px;">
@@ -667,8 +731,11 @@
   <script src="js/audio.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/endless.js"></script>
+  <script src="js/mastery.js"></script>
+  <script src="js/ghost.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/renderer.js"></script>
+  <script src="js/postfx2d.js"></script>
   <script src="js/net.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/mobile-controls.js"></script>

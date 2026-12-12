@@ -121,11 +121,11 @@ async function runQA() {
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `${baseUrl}/` });
     await sleep(1600);
-    const info1 = await evalJS(`({ mode: window.game && window.game.renderMode, endlessReady: Boolean(window.ArgonEndless) })`);
+    const info1 = await evalJS(`({ mode: window.game && window.game.renderMode, postfxReady: Boolean(window.game && window.game.postfx && window.game.postfx.ready), endlessReady: Boolean(window.ArgonEndless) })`);
     console.log('  [STATE]', JSON.stringify(info1));
     await shot('01_title_2d', 1280, 800);
 
-    // 2. Desktop Ultra 2D Gameplay (dig & trigger combo + wobbling boulder danger telegraph!)
+    // 2. Desktop Ultra 2D Gameplay (2D WebGL Post-FX Bloom + Raycast Headlamp + Danger Telegraphs!)
     await evalJS(`document.getElementById('title-play-btn').click()`);
     await sleep(600);
     await evalJS(`
@@ -138,35 +138,53 @@ async function runQA() {
     await sleep(500);
     await shot('02_gameplay_ultra2d', 1280, 800);
 
-    // 3. Endless Descent Roguelite Mode (Daily Seed Depth 1)
-    await evalJS(`window.game.startEndlessRun(true)`);
-    await sleep(500);
-    await shot('03_endless_daily', 1280, 800);
+    // 3. Vertical Underground Descent Map (Level Select)
+    await evalJS(`window.game.openLevelSelect(3)`);
+    await sleep(450);
+    await shot('03_descent_map', 1280, 800);
 
-    // 4. Desktop Arabic RTL + P2P Multiplayer Modal
+    // 4. Rig Mastery Lab (Mk.II Upgrades) & Endless Mutator Setup
+    await evalJS(`window.game.openMasteryLab()`);
+    await sleep(400);
+    await shot('04_mastery_lab', 1280, 800);
+
+    await evalJS(`window.game.openEndlessSetupModal()`);
+    await sleep(400);
+    await shot('05_endless_setup', 1280, 800);
+
+    // 5. Endless Descent Boss Depth 5 Arena with Magma + Post-FX Heat Shimmer!
+    await evalJS(`
+      window.game.closeAllModals();
+      const bossLvl = window.ArgonEndless.generateDepthLevel(5, 'QA-BOSS', ['magma']);
+      window.game.startLevelObject(bossLvl, false);
+    `);
+    await sleep(500);
+    await shot('06_endless_boss_depth5', 1280, 800);
+
+    // 6. Desktop Arabic RTL + P2P Multiplayer Modal
     await evalJS(`window.ArgonI18n.setLang('ar'); window.game.openModal('p2p-overlay');`);
     await sleep(450);
-    await shot('04_arabic_rtl_p2p', 1280, 800);
+    await shot('07_arabic_rtl_p2p', 1280, 800);
 
-    // 5. Mobile Portrait (390x844) with Floating Thumbstick default (?mobile=1)
+    // 7. Mobile Portrait (390x844) with Floating Thumbstick default (?mobile=1)
     await send('Page.navigate', { url: `${baseUrl}/?mobile=1&lang=en` });
     await sleep(1200);
     await evalJS(`document.getElementById('title-play-btn').click()`);
     await sleep(600);
-    await shot('05_mobile_portrait_stick', 390, 844, true);
+    await shot('08_mobile_portrait_stick', 390, 844, true);
 
-    // 6. Mobile Portrait (390x844) switched to Oversized D-Pad + Landscape (844x390)
+    // 8. Mobile Portrait switched to Oversized D-Pad + Landscape (844x390)
     await evalJS(`window.game.mobileControls && window.game.mobileControls.setControlMode('pad')`);
     await sleep(450);
-    await shot('06_mobile_portrait_pad', 390, 844, true);
-    await shot('07_mobile_landscape_pad', 844, 390, true);
+    await shot('09_mobile_portrait_pad', 390, 844, true);
+    await shot('10_mobile_landscape_pad', 844, 390, true);
 
     if (errors.length > 0) {
       console.error('\n[CDP QA FAILED] Console/Runtime errors detected:');
       for (const e of errors) console.error(' ', e);
       process.exitCode = 1;
     } else {
-      console.log('\n[CDP QA PASSED] 6 screenshots captured, 0 console/runtime errors!');
+      console.log('\n[CDP QA PASSED] 10 screenshots captured, 0 console/runtime errors!');
     }
   } finally {
     try { if (ws) ws.close(); } catch (e) {}

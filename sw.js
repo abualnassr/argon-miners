@@ -1,5 +1,5 @@
-// sw.js — Offline PWA Service Worker for Argon Miners 2.0 Ultra 2D
-const CACHE_NAME = 'argon-miners-v7';
+// sw.js — Offline PWA Service Worker for Argon Miners 2.5 Ultra 2D
+const CACHE_NAME = 'argon-miners-v8';
 
 const CORE_ASSETS = [
   './',
@@ -13,8 +13,11 @@ const CORE_ASSETS = [
   './js/audio.js',
   './js/levels.js',
   './js/endless.js',
+  './js/mastery.js',
+  './js/ghost.js',
   './js/engine.js',
   './js/renderer.js',
+  './js/postfx2d.js',
   './js/net.js',
   './js/editor.js',
   './js/mobile-controls.js',

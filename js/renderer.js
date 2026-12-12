@@ -115,6 +115,10 @@
       this._lastCssW = 0;
       this._lastCssH = 0;
       this._lastDpr = 0;
+      this.peekMode = false;
+      this._camOx = 0;
+      this._camOy = 0;
+      this._camScale = 1;
 
       // Re-render legend icons & invalidate terrain cache once async HTTP sprites finish loading
       if (window.ArgonAssets && typeof window.ArgonAssets.onReady === 'function') {
@@ -335,8 +339,35 @@
       ctx.fillStyle = biome.bg;
       ctx.fillRect(0, 0, cols * ts, rows * ts);
 
-      // World-space shake + directional recoil transform (overlays & touch joystick render after this restores!)
+      // World-space camera follow (mobile big-cavern zoom) + shake + directional recoil
       ctx.save();
+      const canvasW = cols * ts;
+      const canvasH = rows * ts;
+      const isMobileBigGrid = !isEditor && !this.peekMode &&
+        typeof document !== 'undefined' && document.body &&
+        document.body.classList.contains('mobile-platform') &&
+        ts < 25 && (cols >= 18 || rows >= 12);
+      const targetScale = isMobileBigGrid ? Math.min(1.65, 26 / Math.max(10, ts)) : 1.0;
+      this._camScale += (targetScale - this._camScale) * Math.min(1, (dt || 0.016) * 10);
+      if (Math.abs(this._camScale - 1.0) < 0.005) this._camScale = 1.0;
+
+      if (this._camScale > 1.005 && engine.miner) {
+        const focusX = (engine.miner.rx + 0.5) * ts;
+        const focusY = (engine.miner.ry + 0.5) * ts;
+        const viewW = canvasW / this._camScale;
+        const viewH = canvasH / this._camScale;
+        const desiredOx = Math.max(0, Math.min(canvasW - viewW, focusX - viewW * 0.5));
+        const desiredOy = Math.max(0, Math.min(canvasH - viewH, focusY - viewH * 0.5));
+        const camLerp = Math.min(1, (dt || 0.016) * 9);
+        this._camOx += (desiredOx - this._camOx) * camLerp;
+        this._camOy += (desiredOy - this._camOy) * camLerp;
+        ctx.scale(this._camScale, this._camScale);
+        ctx.translate(-this._camOx, -this._camOy);
+      } else {
+        this._camOx = 0;
+        this._camOy = 0;
+      }
+
       if (!isEditor) {
         let sx = (engine.recoilX || 0) * ts;
         let sy = (engine.recoilY || 0) * ts;
@@ -486,6 +517,11 @@
           const curHp = ent.hp !== undefined ? ent.hp : 3;
           this.drawBoss(ctx, drawX, drawY, ts, ent.dirIdx, curHp, ent.maxHp || 3, ent.frozenTimer > 0);
         }
+      }
+
+      // 7a. Holographic Speedrun Ghost Rig (when racing personal best or shared #ghost= link)
+      if (!isEditor && window.ArgonGhost && window.ArgonGhost.activeGhost) {
+        this.drawGhostRig(ctx, engine, ts);
       }
 
       // 7. Robotic Miner Character
@@ -1627,6 +1663,21 @@
         this.fillRoundedRect(ctx, -ts * 0.32, -ts * 0.26, ts * 0.64, ts * 0.52, ts * 0.14);
       }
 
+      // Mk.II Mastery Prestige Aura (when unlocked in Rig Mastery Lab)
+      if (window.ArgonMastery && window.ArgonMastery.isMk2Active(rKey)) {
+        const mkPulse = 0.55 + 0.35 * Math.sin(this.time * 6.5);
+        const mkCol = { robot1: '#ffd54f', robot2: '#00e5ff', robot3: '#ff6d00', robot4: '#ea80fc' }[rKey] || '#ffea00';
+        ctx.save();
+        ctx.strokeStyle = mkCol;
+        ctx.globalAlpha = mkPulse * 0.72;
+        ctx.lineWidth = Math.max(1.8, ts * 0.05);
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(0, 0, ts * 0.44, this.time * 2.2, this.time * 2.2 + Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Vulcan's Thermal Shield Bubble Aura
       if (miner.shields > 0 || miner.invulnTimer > 0) {
         const pulse = 0.65 + 0.35 * Math.sin(this.time * (miner.invulnTimer > 0 ? 28 : 8));
@@ -1658,19 +1709,43 @@
         ctx.arc(mx, my, ts * 2.5, 0, Math.PI * 2);
         ctx.fill();
 
+        // True 2D Raycasted Headlamp Visibility Polygon (solid rock/earth physically casts crisp 2D shadows!)
         const angle = engine.miner.facingAngle || 0;
-        const beamLen = ts * 4.2;
-        const endX = mx + Math.cos(angle) * beamLen;
-        const endY = my + Math.sin(angle) * beamLen;
-        const beamGrad = ctx.createLinearGradient(mx, my, endX, endY);
-        beamGrad.addColorStop(0, 'rgba(255, 243, 196, 0.28)');
-        beamGrad.addColorStop(0.55, 'rgba(255, 213, 128, 0.11)');
-        beamGrad.addColorStop(1, 'rgba(255, 213, 128, 0)');
+        const maxCells = 5.2;
+        const beamLen = ts * maxCells;
+        const halfCone = 0.50;
+        const rayCount = 26;
+        const startGx = engine.miner.rx + 0.5;
+        const startGy = engine.miner.ry + 0.5;
+        const stepSize = 0.12;
+
+        const beamGrad = ctx.createRadialGradient(mx, my, ts * 0.12, mx, my, beamLen);
+        beamGrad.addColorStop(0, 'rgba(255, 248, 214, 0.36)');
+        beamGrad.addColorStop(0.45, 'rgba(255, 224, 145, 0.18)');
+        beamGrad.addColorStop(0.85, 'rgba(0, 229, 255, 0.06)');
+        beamGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
 
         ctx.fillStyle = beamGrad;
         ctx.beginPath();
         ctx.moveTo(mx, my);
-        ctx.arc(mx, my, beamLen, angle - 0.42, angle + 0.42);
+        for (let i = 0; i <= rayCount; i++) {
+          const a = angle - halfCone + (i / rayCount) * (halfCone * 2);
+          const dx = Math.cos(a);
+          const dy = Math.sin(a);
+          let dist = 0.25;
+          while (dist < maxCells) {
+            const gx = Math.floor(startGx + dx * dist);
+            const gy = Math.floor(startGy + dy * dist);
+            if (gx < 0 || gy < 0 || gx >= engine.cols || gy >= engine.rows) break;
+            const cell = engine.terrain[gy][gx];
+            if (cell === TILE.ROCK || cell === TILE.EARTH || cell === TILE.CRACKED) {
+              dist += 0.16; // Let light softly graze the rock face before stopping!
+              break;
+            }
+            dist += stepSize;
+          }
+          ctx.lineTo((startGx + dx * dist) * ts, (startGy + dy * dist) * ts);
+        }
         ctx.closePath();
         ctx.fill();
       }
@@ -1860,6 +1935,36 @@
       ctx.fillRect(x + 10, y + 25, boxW - 20, 4);
       ctx.fillStyle = comboCount >= 4 ? '#ffea00' : '#00e5ff';
       ctx.fillRect(x + 10, y + 25, Math.max(0, (boxW - 20) * ratio), 4);
+      ctx.restore();
+    }
+
+    drawGhostRig(ctx, engine, ts) {
+      const sample = window.ArgonGhost.sampleAt(engine.elapsedTime);
+      if (!sample) return;
+      const gx = sample.x * ts;
+      const gy = sample.y * ts;
+      ctx.save();
+      ctx.globalAlpha = 0.46 + 0.12 * Math.sin(this.time * 8);
+      const rKey = sample.robotId || 'robot1';
+      const img = this.getSprite(rKey);
+      if (img) {
+        ctx.drawImage(img, gx, gy, ts, ts);
+      } else {
+        ctx.fillStyle = '#00e5ff';
+        this.fillRoundedRect(ctx, gx + ts * 0.2, gy + ts * 0.2, ts * 0.6, ts * 0.6, ts * 0.15);
+      }
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(gx + ts * 0.5, gy + ts * 0.5, ts * 0.44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = `900 ${Math.max(8, Math.round(ts * 0.22))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('👻 GHOST', gx + ts * 0.5, gy - 3);
       ctx.restore();
     }
 

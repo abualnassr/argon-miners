@@ -2151,6 +2151,17 @@ html, body.mobile-platform {
   body.mobile-platform:not(.editor-mode) #touch-mode-btn small {
     display: none;
   }
+  body.mobile-platform:not(.editor-mode) .hud-right {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  body.mobile-platform:not(.editor-mode) .hud-right .hud-btn {
+    padding: 4px 6px;
+    min-width: 28px;
+    min-height: 28px;
+    font-size: 0.78rem;
+  }
 }
 
 /* Endless Descent Upgrade Draft Cards */
@@ -2192,4 +2203,158 @@ html, body.mobile-platform {
   font-size: 0.76rem;
   color: #cbd5e1;
   line-height: 1.4;
+}
+
+
+/* ==================== ARGON MINERS 2.5 — 2D GPU POST-FX, DESCENT MAP, MUTATORS & MASTERY LAB ==================== */
+#canvas-wrapper {
+  position: relative;
+}
+#game-canvas-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 2;
+}
+#game-canvas-fx.hidden {
+  display: none !important;
+}
+
+.hidden,
+.btn-secondary.hidden,
+.btn-primary.hidden {
+  display: none !important;
+}
+
+/* Vertical Subterranean Descent Map inside Level Select */
+.descent-map-layout {
+  display: grid;
+  grid-template-columns: 222px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.descent-shaft {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(166, 83, 38, 0.16) 0%, rgba(15, 23, 42, 0.9) 35%, rgba(77, 37, 120, 0.25) 100%);
+  border: 1px solid rgba(0, 229, 255, 0.22);
+}
+.descent-node {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.descent-node:hover {
+  transform: translateX(2px);
+  border-color: var(--argon-cyan);
+}
+.descent-node.active {
+  background: rgba(0, 229, 255, 0.16);
+  border-color: var(--argon-cyan);
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.28);
+}
+.descent-depth {
+  font-size: 0.64rem;
+  font-family: var(--font-mono);
+  color: #94a3b8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.descent-name {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.descent-stars {
+  font-size: 0.66rem;
+  color: #ffd600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#mastery-nodes-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 560px) {
+  #mastery-nodes-grid {
+    grid-template-columns: 1fr;
+  }
+}
+#endless-setup-close-btn,
+#mastery-close-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mutator-bonus {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #ffea00;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 780px) {
+  .descent-map-layout {
+    grid-template-columns: 1fr;
+  }
+  .descent-shaft {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 6px;
+  }
+  .descent-node {
+    min-width: 126px;
+    flex-shrink: 0;
+  }
+}
+
+/* Mutator & Mastery Cards */
+.mutator-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.mutator-row.active {
+  border-color: #ffea00;
+  background: rgba(255, 214, 0, 0.12);
+}
+.upgrade-card.epic {
+  border-color: #ea80fc;
+  background: linear-gradient(160deg, rgba(64, 20, 96, 0.92), rgba(14, 12, 34, 0.96));
+  box-shadow: 0 0 22px rgba(234, 128, 252, 0.26);
+}
+.upgrade-card.unlocked {
+  border-color: #00e676;
+  background: linear-gradient(160deg, rgba(6, 56, 38, 0.85), rgba(8, 15, 28, 0.95));
+}
+body.mobile-platform #btn-mobile-peek {
+  display: inline-flex !important;
+}
+#btn-mobile-peek.active {
+  border-color: #ffea00;
+  color: #ffea00;
+  background: rgba(255, 234, 0, 0.16);
 }

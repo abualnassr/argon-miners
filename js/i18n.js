@@ -29,6 +29,11 @@
     'ARGON MINERS 2.0 • ULTRA 2D EDITION': 'منقبو الأرجون 2.0 • النسخة الثنائية المطوّرة',
     '🔥 Endless Descent': '🔥 هبوط لا نهائي',
     '📅 Daily Run': '📅 تحدي اليوم',
+    '🧬 Mastery Lab': '🧬 مختبر التطوير',
+    '🧬 RIG MASTERY LAB': '🧬 مختبر تطوير الحفارات Mk.II',
+    '🔥 ENDLESS DESCENT SETUP': '🔥 إعداد الهبوط اللانهائي',
+    '✨ GPU Bloom & Shockwave Post-FX': '✨ توهّج GPU وموجات الصدمة الثنائية',
+    '2D WebGL HDR glow, magma shimmer & blast warp (pure 2D)': 'توهج HDR ثنائي الأبعاد وتموّج الصهارة بدون ثلاثي أبعاد',
     'CHOOSE A RIG UPGRADE': 'اختر ترقية للحفارة',
     'Ultra 2D': 'ثنائي فائق',
     'Read the terrain → Dig the earth → Disturb the weight above you → Grab the glowing Argon crystals → Escape what you set off.':

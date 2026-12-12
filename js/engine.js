@@ -142,19 +142,23 @@
 
     getRobotSpec() {
       const base = ROBOT_SPECS[this.selectedRobot] || ROBOT_SPECS.robot1;
-      const up = this.runUpgrades;
-      if (!up) return base;
-      const digMult = up.drillSpeedMult || 1.0;
-      const moveMult = up.moveSpeedMult || 1.0;
+      const up = this.runUpgrades || {};
+      const mk2 = (typeof window !== 'undefined' && window.ArgonMastery && window.ArgonMastery.getModsForRobot)
+        ? (window.ArgonMastery.getModsForRobot(this.selectedRobot) || {})
+        : {};
+      if (!this.runUpgrades && !Object.keys(mk2).length) return base;
+      const digMult = (up.drillSpeedMult || 1.0) * (mk2.drillSpeedMult || 1.0);
+      const moveMult = (up.moveSpeedMult || 1.0) * (mk2.moveSpeedMult || 1.0);
+      const glass = Boolean(up.glassCannon);
       return {
         ...base,
-        stepTime: Math.max(0.062, base.stepTime / moveMult),
-        digTime: Math.max(0.055, base.digTime / digMult),
-        pushTime: Math.max(0.075, base.pushTime / moveMult),
-        wobbleDuration: base.wobbleDuration + (up.extraWobble || 0),
-        startingBombs: (base.startingBombs || 0) + (up.bonusBombs || 0),
-        startingShields: (base.startingShields || 0) + (up.bonusShields || 0),
-        tractorRange: (base.tractorRange || 0) + (up.tractorBonus || 0)
+        stepTime: Math.max(0.060, base.stepTime / moveMult),
+        digTime: Math.max(0.052, base.digTime / digMult),
+        pushTime: Math.max(0.072, base.pushTime / moveMult),
+        wobbleDuration: base.wobbleDuration + (up.extraWobble || 0) + (mk2.extraWobble || 0),
+        startingBombs: (base.startingBombs || 0) + (up.bonusBombs || 0) + (mk2.bonusBombs || 0),
+        startingShields: glass ? 0 : (base.startingShields || 0) + (up.bonusShields || 0) + (mk2.bonusShields || 0),
+        tractorRange: (base.tractorRange || 0) + (up.tractorBonus || 0) + (mk2.tractorBonus || 0)
       };
     }
 
@@ -247,7 +251,9 @@
       this.levelMeta = null;
       this.rewindHistory = [];
       this.rewindSnapshotTimer = 0;
-      this.rewindsLeft = 3 + (this.runUpgrades && this.runUpgrades.bonusRewinds ? this.runUpgrades.bonusRewinds : 0);
+      this.rewindsLeft = (this.runUpgrades && this.runUpgrades.glassCannon)
+        ? 1
+        : 3 + (this.runUpgrades && this.runUpgrades.bonusRewinds ? this.runUpgrades.bonusRewinds : 0);
       this.rewindsUsed = 0;
       this.softlockState = { softlocked: false, reason: null, remaining: 0 };
       this._softlockTimer = 0;

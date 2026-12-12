@@ -100,14 +100,79 @@
     }
   ];
 
-  // Generate a guaranteed-solvable, fun procedural cavern for a given depth & seed
-  function generateDepthLevel(depth, seedStr) {
-    const safeDepth = Math.max(1, Math.floor(depth || 1));
-    const rand = mulberry32(hashString(`${seedStr}:depth:${safeDepth}`));
+  const MUTATORS = [
+    {
+      id: 'volatile',
+      icon: '🧨',
+      name: 'Volatile Caverns',
+      nameAr: 'كهوف متفجرة',
+      bonus: 0.50,
+      desc: '+50% Score • Extra Nitro canisters & cracked walls',
+      descAr: '+50% نقاط • عبوات نيترو وجدران متشققة إضافية'
+    },
+    {
+      id: 'magma',
+      icon: '🌋',
+      name: 'Magma Flood',
+      nameAr: 'طوفان الصهارة',
+      bonus: 0.60,
+      desc: '+60% Score • Spreading molten lava veins + faster flow',
+      descAr: '+60% نقاط • حمم بركانية متدفقة أسرع'
+    },
+    {
+      id: 'glass',
+      icon: '💀',
+      name: 'Glass Cannon',
+      nameAr: 'مدفع زجاجي',
+      bonus: 0.75,
+      desc: '+75% Score • +30% Move/Dig speed, 0 Shields, 1 Rewind',
+      descAr: '+75% نقاط • +30% سرعة، بدون دروع، إرجاع واحد'
+    }
+  ];
 
-    const cols = Math.min(20, 15 + Math.floor((safeDepth - 1) / 3));
-    const rows = Math.min(13, 10 + Math.floor((safeDepth - 1) / 4));
-    const biomeId = ((Math.floor((safeDepth - 1) / 2)) % 7) + 1;
+  const EPIC_RELIC_POOL = [
+    {
+      id: 'epic_aegis',
+      icon: '💠',
+      epic: true,
+      title: 'Aegis Twin-Shield Core',
+      titleAr: 'نواة الدرع المزدوج الأسطوري',
+      desc: 'EPIC RELIC: +2 Thermal Shields + 1 Overdrive every floor',
+      descAr: 'أثر أسطوري: +2 درع حراري و +1 طاقة خارقة كل عمق',
+      apply: (u) => { u.bonusShields = (u.bonusShields || 0) + 2; u.bonusSuper = (u.bonusSuper || 0) + 1; }
+    },
+    {
+      id: 'epic_barrage',
+      icon: '🔥',
+      epic: true,
+      title: 'Seismic Annihilator',
+      titleAr: 'مدمر الأعماق الزلزالي',
+      desc: 'EPIC RELIC: +4 Seismic Charges & +25% Drill Speed',
+      descAr: 'أثر أسطوري: +4 عبوات زلزالية و +25% سرعة حفر',
+      apply: (u) => { u.bonusBombs = (u.bonusBombs || 0) + 4; u.drillSpeedMult = +((u.drillSpeedMult || 1) * 1.25).toFixed(2); }
+    },
+    {
+      id: 'epic_flux',
+      icon: '🌌',
+      epic: true,
+      title: 'Singularity Flux Core',
+      titleAr: 'نواة الجاذبية النجمية',
+      desc: 'EPIC RELIC: +2 Tractor Pull Range & +20% Move Speed',
+      descAr: 'أثر أسطوري: +2 مدى جاذب البلورات و +20% سرعة حركة',
+      apply: (u) => { u.tractorBonus = (u.tractorBonus || 0) + 2; u.moveSpeedMult = +((u.moveSpeedMult || 1) * 1.20).toFixed(2); }
+    }
+  ];
+
+  // Generate a guaranteed-solvable, fun procedural cavern (with Boss Arenas every 5th Depth!)
+  function generateDepthLevel(depth, seedStr, activeMutators = []) {
+    const safeDepth = Math.max(1, Math.floor(depth || 1));
+    const mutSet = new Set(activeMutators || []);
+    const isBossDepth = safeDepth % 5 === 0;
+    const rand = mulberry32(hashString(`${seedStr}:depth:${safeDepth}:${Array.from(mutSet).sort().join(',')}`));
+
+    const cols = isBossDepth ? 18 : Math.min(20, 15 + Math.floor((safeDepth - 1) / 3));
+    const rows = isBossDepth ? 11 : Math.min(13, 10 + Math.floor((safeDepth - 1) / 4));
+    const biomeId = isBossDepth ? 3 : (((Math.floor((safeDepth - 1) / 2)) % 7) + 1);
 
     // Fill interior with diggable earth and rock perimeter
     const grid = [];
@@ -187,18 +252,56 @@
       }
     }
 
-    // Add Nitro & Cracked walls from Depth 2+
-    if (safeDepth >= 2) {
-      let nitros = Math.min(4, 1 + Math.floor(safeDepth / 2));
-      for (let tries = 0; tries < 80 && nitros > 0; tries++) {
+    // Add Nitro & Cracked walls from Depth 2+ (boosted by Volatile mutator & Boss Arenas!)
+    if (safeDepth >= 2 || mutSet.has('volatile') || isBossDepth) {
+      let nitros = Math.min(6, (mutSet.has('volatile') ? 3 : 1) + Math.floor(safeDepth / 2));
+      for (let tries = 0; tries < 90 && nitros > 0; tries++) {
         const x = 2 + Math.floor(rand() * (cols - 4));
         const y = 2 + Math.floor(rand() * (rows - 4));
         if (canPlace(x, y)) { grid[y][x] = 'B'; nitros--; }
       }
+      if (mutSet.has('volatile')) {
+        let cracked = 5;
+        for (let tries = 0; tries < 60 && cracked > 0; tries++) {
+          const x = 2 + Math.floor(rand() * (cols - 4));
+          const y = 2 + Math.floor(rand() * (rows - 4));
+          if (canPlace(x, y)) { grid[y][x] = '%'; cracked--; }
+        }
+      }
     }
 
-    // Add enemies into open pockets from Depth 2+
-    if (safeDepth >= 2) {
+    // Magma Flood mutator adds active Lava veins far from Miner spawn
+    if (mutSet.has('magma')) {
+      let lavas = 2 + Math.min(3, Math.floor(safeDepth / 3));
+      for (let tries = 0; tries < 80 && lavas > 0; tries++) {
+        const x = Math.floor(cols * 0.5) + Math.floor(rand() * (cols - Math.floor(cols * 0.5) - 2));
+        const y = 2 + Math.floor(rand() * (rows - 4));
+        if (canPlace(x, y) && Math.abs(x - mx) + Math.abs(y - my) >= 6) {
+          grid[y][x] = 'L';
+          lavas--;
+        }
+      }
+    }
+
+    // Boss Arena on every 5th Depth (Depth 5, 10, 15...): open central pit + Core Boss [K] + overhanging boulders!
+    if (isBossDepth) {
+      const bx = Math.floor(cols * 0.5);
+      const by = Math.floor(rows * 0.55);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const tx = bx + dx, ty = by + dy;
+          if (tx > 1 && tx < cols - 2 && ty > 1 && ty < rows - 2 && grid[ty][tx] !== 'M' && grid[ty][tx] !== 'X') {
+            grid[ty][tx] = '.';
+          }
+        }
+      }
+      grid[by][bx] = 'K';
+      // Hang 3 boulders above the Boss chamber for strategic crushing!
+      for (const ox of [-2, 0, 2]) {
+        if (by - 2 >= 1 && grid[by - 2][bx + ox] !== 'M') grid[by - 2][bx + ox] = 'O';
+      }
+    } else if (safeDepth >= 2) {
+      // Standard Depth enemies into open pockets
       const pool = safeDepth >= 5 ? ['W', 'H', 'E', 'J'] : (safeDepth >= 3 ? ['W', 'H', 'E'] : ['W']);
       let enemies = Math.min(4, Math.floor(safeDepth / 2));
       for (let y = 2; y < rows - 2 && enemies > 0; y++) {
@@ -227,15 +330,19 @@
       id: 9000 + safeDepth,
       campaignId: biomeId,
       isEndless: true,
+      isBossDepth,
       depth: safeDepth,
       seed: seedStr,
-      code: `DEPTH ${safeDepth}`,
-      name: `Core Layer ${safeDepth}`,
-      subtitle: `Endless Descent • Seed ${seedStr}`,
-      tip: 'Chain Argon pickups within 3s for Combo Multipliers & bonus Overdrive charges!',
+      mutators: Array.from(mutSet),
+      code: isBossDepth ? `BOSS DEPTH ${safeDepth}` : `DEPTH ${safeDepth}`,
+      name: isBossDepth ? `Dreadnought Lair ${safeDepth}` : `Core Layer ${safeDepth}`,
+      subtitle: `${isBossDepth ? '⚠️ BOSS ARENA • ' : ''}Endless Descent • Seed ${seedStr}`,
+      tip: isBossDepth
+        ? 'Crush the Core Boss with hanging boulders or Nitro to claim an Epic Rig Relic!'
+        : 'Chain Argon pickups within 3s for Combo Multipliers & bonus Overdrive charges!',
       gemsRequired: Math.min(gemsRequired, Math.max(1, placedGems)),
-      lavaSpeed: Math.max(1.2, 2.4 - safeDepth * 0.08),
-      parTime: 28 + safeDepth * 4,
+      lavaSpeed: Math.max(0.95, (mutSet.has('magma') ? 1.55 : 2.4) - safeDepth * 0.08),
+      parTime: (isBossDepth ? 40 : 28) + safeDepth * 4,
       grid: grid.map(r => r.join(''))
     };
   }
@@ -247,6 +354,8 @@
       this.seed = '';
       this.depth = 1;
       this.totalScore = 0;
+      this.maxComboRun = 1;
+      this.activeMutators = [];
       this.upgrades = {};
       this.pickedHistory = [];
       this.stats = this.loadStats();
@@ -257,7 +366,7 @@
         const raw = localStorage.getItem(STATS_KEY);
         if (raw) return JSON.parse(raw);
       } catch (e) {}
-      return { bestDepth: 0, bestScore: 0, dailyBestDepth: {}, dailyBestScore: {} };
+      return { bestDepth: 0, bestScore: 0, totalClears: 0, dailyBestDepth: {}, dailyBestScore: {} };
     }
 
     saveStats() {
@@ -266,24 +375,44 @@
       } catch (e) {}
     }
 
-    startRun(isDaily = false) {
+    getScoreMultiplier() {
+      let mult = 1.0;
+      for (const id of this.activeMutators) {
+        const m = MUTATORS.find(x => x.id === id);
+        if (m) mult += m.bonus;
+      }
+      return +mult.toFixed(2);
+    }
+
+    startRun(isDaily = false, mutators = []) {
       this.active = true;
       this.isDaily = Boolean(isDaily);
+      this.activeMutators = Array.isArray(mutators) ? mutators.filter(id => MUTATORS.some(m => m.id === id)) : [];
       this.seed = isDaily ? `DAILY-${getTodayKey()}` : `RUN-${Math.floor(100000 + Math.random() * 899999)}`;
       this.depth = 1;
       this.totalScore = 0;
+      this.maxComboRun = 1;
       this.upgrades = {};
+      if (this.activeMutators.includes('glass')) {
+        this.upgrades.moveSpeedMult = 1.3;
+        this.upgrades.drillSpeedMult = 1.3;
+        this.upgrades.glassCannon = true;
+      }
       this.pickedHistory = [];
-      return generateDepthLevel(this.depth, this.seed);
+      return generateDepthLevel(this.depth, this.seed, this.activeMutators);
     }
 
     stopRun() {
       this.active = false;
+      this.activeMutators = [];
       this.upgrades = {};
     }
 
-    recordDepthClear(floorScore) {
-      this.totalScore += (floorScore || 0) + this.depth * 250;
+    recordDepthClear(floorScore, maxCombo = 1) {
+      const mult = this.getScoreMultiplier();
+      this.totalScore += Math.round(((floorScore || 0) + this.depth * 250) * mult);
+      this.maxComboRun = Math.max(this.maxComboRun || 1, maxCombo || 1);
+      this.stats.totalClears = (this.stats.totalClears || 0) + 1;
       if (this.depth > (this.stats.bestDepth || 0)) this.stats.bestDepth = this.depth;
       if (this.totalScore > (this.stats.bestScore || 0)) this.stats.bestScore = this.totalScore;
       if (this.isDaily) {
@@ -295,6 +424,10 @@
     }
 
     rollUpgradeChoices() {
+      if (this.depth % 5 === 0) {
+        // Boss Depth cleared -> Guaranteed 3 EPIC RELIC choices!
+        return EPIC_RELIC_POOL.slice();
+      }
       const rand = mulberry32(hashString(`${this.seed}:draft:${this.depth}`));
       const pool = UPGRADE_POOL.slice();
       const picks = [];
@@ -306,19 +439,22 @@
     }
 
     applyUpgradeAndAdvance(upgradeId) {
-      const up = UPGRADE_POOL.find(u => u.id === upgradeId);
+      const all = [...UPGRADE_POOL, ...EPIC_RELIC_POOL];
+      const up = all.find(u => u.id === upgradeId);
       if (up) {
         up.apply(this.upgrades);
         this.pickedHistory.push(up.id);
       }
       this.depth++;
-      return generateDepthLevel(this.depth, this.seed);
+      return generateDepthLevel(this.depth, this.seed, this.activeMutators);
     }
   }
 
   window.ArgonEndless = {
     ArgonEndless,
     UPGRADE_POOL,
+    EPIC_RELIC_POOL,
+    MUTATORS,
     generateDepthLevel,
     getTodayKey,
     instance: new ArgonEndless()

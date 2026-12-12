@@ -12,6 +12,8 @@ global.localStorage = {
 };
 
 require(path.join(__dirname, '..', 'js', 'levels.js'));
+require(path.join(__dirname, '..', 'js', 'mastery.js'));
+require(path.join(__dirname, '..', 'js', 'ghost.js'));
 require(path.join(__dirname, '..', 'js', 'engine.js'));
 require(path.join(__dirname, '..', 'js', 'mobile-controls.js'));
 
@@ -1145,6 +1147,85 @@ test('V2 Server Allowlist: permits vendor/, v1/, assets/models/ while blocking .
   assert.strictEqual(isAllowedRelPath('assets/models/manifest.json'), true);
   assert.strictEqual(isAllowedRelPath('.env'), false);
   assert.strictEqual(isAllowedRelPath('server.js'), false);
+});
+
+test('V2.5 Speedrun Ghost: records keyframes, interpolates playback, encodes/decodes #ghost=, and builds Daily Scorecard', () => {
+  const ghost = global.window.ArgonGhost;
+  ghost.beginRun(101, 'robot2', 1, 1);
+  ghost.recordTick(0.5, 2, 1);
+  ghost.recordTick(1.0, 3, 1);
+  const res = ghost.finishRun(1.25);
+  assert.strictEqual(res.isNewBest, true);
+  assert.strictEqual(res.ghost.frames.length, 3);
+
+  ghost.beginRun(101, 'robot2', 1, 1);
+  const mid = ghost.sampleAt(0.75);
+  assert.ok(mid, 'Ghost sample should interpolate cleanly');
+  assert.ok(Math.abs(mid.x - 2.5) < 0.05, `Expected x ~2.5, got ${mid.x}`);
+
+  const hash = ghost.encodeGhostHash(res.ghost);
+  assert.ok(hash && hash.startsWith('#ghost='), 'Encoded ghost hash must start with #ghost=');
+  const decoded = ghost.decodeGhostHash(`https://abualnassr.github.io/argon-miners/${hash}`);
+  assert.ok(decoded && decoded.levelId === 101 && decoded.robotId === 'robot2');
+  assert.strictEqual(decoded.frames.length, 3);
+
+  const card = ghost.buildDailyScorecard({
+    seed: 'DAILY-2026-12-13',
+    depth: 5,
+    score: 12450,
+    maxCombo: 6,
+    robotName: 'Sparky',
+    mutators: ['volatile', 'glass']
+  });
+  assert.ok(card.includes('DAILY-2026-12-13') && card.includes('Depth 5') && card.includes('Max Combo ×6'));
+});
+
+test('V2.5 Endless Descent 2.0: Boss Arena on Depth 5 yields Epic Relics & Mutators stack multiplier + Glass Cannon', () => {
+  const { ArgonEndless, generateDepthLevel } = global.window.ArgonEndless;
+  const bossLvl = generateDepthLevel(5, 'TEST-BOSS', ['volatile', 'magma']);
+  assert.strictEqual(bossLvl.isBossDepth, true, 'Depth 5 must be a Boss Arena');
+  assert.ok(bossLvl.grid.some(r => r.includes('K')), 'Boss Arena must contain Core Boss K');
+
+  const run = new ArgonEndless();
+  run.startRun(false, ['volatile', 'glass']);
+  assert.strictEqual(run.getScoreMultiplier(), 2.25, 'Volatile (+50%) + Glass (+75%) = 2.25x');
+  assert.strictEqual(run.upgrades.glassCannon, true);
+
+  // Engine respects Glass Cannon: 0 starting shields and 1 rewind
+  const engine = new EngineClass();
+  engine.setRobotId('robot3'); // Vulcan normally has 1 shield
+  engine.setRunUpgrades(run.upgrades);
+  engine.loadLevel(bossLvl);
+  assert.strictEqual(engine.miner.shields, 0, 'Glass Cannon must strip starting shields');
+  assert.strictEqual(engine.rewindsLeft, 1, 'Glass Cannon must limit rewinds to 1');
+
+  // Depth 5 clear rolls 3 Epic Relics
+  run.depth = 5;
+  const epicChoices = run.rollUpgradeChoices();
+  assert.strictEqual(epicChoices.length, 3);
+  assert.strictEqual(epicChoices.every(c => c.epic === true), true, 'Depth 5 clear must offer 3 Epic Relics');
+});
+
+test('V2.5 Rig Mastery Lab Mk.II: unlocks with Core Shards, buffs engine spec, and respects campaign toggle', () => {
+  const mastery = global.window.ArgonMastery;
+  mastery.state = { unlocked: {}, enabledInCampaign: true, spentShards: 0 };
+
+  const shards = mastery.getAvailableShards(5, 2, 2); // 5*10 + 2*15 + 2*5 = 90 shards
+  assert.strictEqual(shards, 90);
+
+  const engine = new EngineClass();
+  engine.setRobotId('robot1');
+  const baseWobble = engine.getRobotSpec().wobbleDuration;
+
+  const uRes = mastery.unlock('robot1', shards);
+  assert.strictEqual(uRes.ok, true);
+  assert.strictEqual(mastery.getAvailableShards(5, 2, 2), 60);
+  const mk2Wobble = engine.getRobotSpec().wobbleDuration;
+  assert.ok(mk2Wobble > baseWobble + 0.15, `Rusty Mk.II wobble (${mk2Wobble}) must exceed base (${baseWobble})`);
+
+  mastery.setEnabledInCampaign(false);
+  assert.strictEqual(engine.getRobotSpec().wobbleDuration, baseWobble, 'Disabling campaign Mk.II must revert to base spec');
+  mastery.setEnabledInCampaign(true);
 });
 
 const asyncChecks = (async () => {
