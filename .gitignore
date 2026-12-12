@@ -1,0 +1,8 @@
+.env
+_ref_tw/
+assets/models_raw/
+dist/
+tools/shots/
+node_modules/
+.DS_Store
+Thumbs.db

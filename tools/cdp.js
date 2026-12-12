@@ -1,0 +1,174 @@
+// tools/cdp.js — Self-Contained Headless Chrome CDP Visual QA & Zero-Error Harness for Argon Miners 2.0
+// Adapted from Tiberium Watch tools/cdp.js for Windows/macOS/Linux
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { server } = require('../server.js');
+
+const ROOT = path.resolve(__dirname, '..');
+const SHOTS_DIR = path.join(__dirname, 'shots');
+fs.mkdirSync(SHOTS_DIR, { recursive: true });
+
+function findChrome() {
+  if (process.env.CHROME && fs.existsSync(process.env.CHROME)) return process.env.CHROME;
+  const candidates = [
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    path.join(os.homedir(), 'AppData\\Local\\Google\\Chrome\\Application\\chrome.exe'),
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium'
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return null;
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function runQA() {
+  const chromeBin = findChrome();
+  if (!chromeBin) {
+    console.error('ERROR: No Chrome/Edge binary found for CDP Visual QA.');
+    process.exit(1);
+  }
+
+  // Start embedded HTTP server on ephemeral port (reachable from same process even in sandbox!)
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const httpPort = server.address().port;
+  const baseUrl = `http://127.0.0.1:${httpPort}`;
+  console.log(`[CDP QA] Local server listening on ${baseUrl}`);
+
+  const cdpPort = 9400 + Math.floor(Math.random() * 400);
+  const prof = path.join(os.tmpdir(), 'argon-cdp-' + cdpPort);
+  const chrome = spawn(chromeBin, [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist',
+    '--window-size=1280,800',
+    `--remote-debugging-port=${cdpPort}`,
+    `--user-data-dir=${prof}`,
+    '--autoplay-policy=no-user-gesture-required',
+    '--mute-audio',
+    'about:blank'
+  ], { stdio: 'ignore' });
+
+  let ws = null;
+  let errors = [];
+  try {
+    for (let i = 0; i < 60 && !ws; i++) {
+      await sleep(200);
+      try {
+        const r = await fetch(`http://127.0.0.1:${cdpPort}/json`);
+        const j = await r.json();
+        const pg = j.find(t => t.type === 'page');
+        if (pg && pg.webSocketDebuggerUrl) ws = new WebSocket(pg.webSocketDebuggerUrl);
+      } catch (e) {}
+    }
+    if (!ws) throw new Error('Failed to connect to Chrome DevTools Protocol');
+    await new Promise(r => ws.addEventListener('open', r));
+
+    let msgId = 0;
+    const pend = new Map();
+    ws.addEventListener('message', ev => {
+      const m = JSON.parse(ev.data);
+      if (m.id && pend.has(m.id)) {
+        pend.get(m.id)(m);
+        pend.delete(m.id);
+      } else if (m.method === 'Runtime.consoleAPICalled' && (m.params.type === 'error' || m.params.type === 'warning')) {
+        const txt = (m.params.args || []).map(a => a.value !== undefined ? a.value : a.description).join(' ');
+        if (m.params.type === 'error') errors.push(`[console.error] ${txt}`);
+        else console.log(`  [warn] ${txt}`);
+      } else if (m.method === 'Runtime.exceptionThrown') {
+        const ex = m.params.exceptionDetails;
+        errors.push(`[exception] ${ex.text} ${(ex.exception && ex.exception.description) || ''}`);
+      }
+    });
+
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++msgId;
+      pend.set(id, m => m.error ? reject(new Error(m.error.message)) : resolve(m.result));
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+
+    const evalJS = async (expression) => {
+      const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      return r && r.result ? r.result.value : undefined;
+    };
+
+    const shot = async (name, w, h, mobile = false) => {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: w, height: h, deviceScaleFactor: 1, mobile
+      });
+      await sleep(450);
+      const res = await send('Page.captureScreenshot', { format: 'png' });
+      const outPath = path.join(SHOTS_DIR, `${name}.png`);
+      fs.writeFileSync(outPath, Buffer.from(res.data, 'base64'));
+      console.log(`  [SHOT] ${name}.png (${w}x${h})`);
+    };
+
+    await send('Page.enable');
+    await send('Runtime.enable');
+
+    // 1. Desktop 3D Live Diorama Title Screen (wait for Meshy-6 GLB Wave 1 + 2 streaming)
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url: `${baseUrl}/` });
+    await sleep(3200);
+    const info1 = await evalJS(`({ hasThree: Boolean(window.THREE), mode: window.game && window.game.renderMode, ready3d: Boolean(window.game && window.game.renderer3d && window.game.renderer3d.ready), glbLoaded: window.ArgonGLB ? window.ArgonGLB.loadedCount : 0, glbTotal: window.ArgonGLB ? window.ArgonGLB.totalCount : 0 })`);
+    console.log('  [STATE]', JSON.stringify(info1));
+    await shot('01_title_3d', 1280, 800);
+
+    // 2. Desktop 2.5D PBR Diorama Gameplay (click Launch Expedition & dig 2 tiles)
+    await evalJS(`document.getElementById('title-play-btn').click()`);
+    await sleep(900);
+    await evalJS(`window.game.engine.tryMinerAction('RIGHT', false); window.game.engine.miner.moveCooldown = 0; window.game.engine.tryMinerAction('RIGHT', false);`);
+    await sleep(600);
+    await shot('02_gameplay_3d', 1280, 800);
+
+    // 3. Desktop 2D HD Classic Mode + Softlock Banner check
+    await evalJS(`window.game.setRenderMode('sprites', false)`);
+    await sleep(400);
+    await shot('03_gameplay_2d', 1280, 800);
+
+    // 4. Desktop Arabic RTL + P2P Multiplayer Modal
+    await evalJS(`window.game.setRenderMode('3d', false); window.ArgonI18n.setLang('ar'); window.game.openModal('p2p-overlay');`);
+    await sleep(500);
+    await shot('04_arabic_rtl_p2p', 1280, 800);
+
+    // 5. Mobile Portrait (390x844) with ?mobile=1
+    await send('Page.navigate', { url: `${baseUrl}/?mobile=1&lang=en` });
+    await sleep(1600);
+    await evalJS(`document.getElementById('title-play-btn').click()`);
+    await sleep(700);
+    await shot('05_mobile_portrait', 390, 844, true);
+
+    // 6. Mobile Landscape (844x390) with ?mobile=1
+    await shot('06_mobile_landscape', 844, 390, true);
+
+    if (errors.length > 0) {
+      console.error('\n[CDP QA FAILED] Console/Runtime errors detected:');
+      for (const e of errors) console.error(' ', e);
+      process.exitCode = 1;
+    } else {
+      console.log('\n[CDP QA PASSED] 6 screenshots captured, 0 console/runtime errors!');
+    }
+  } finally {
+    try { if (ws) ws.close(); } catch (e) {}
+    try { chrome.kill(); } catch (e) {}
+    try { server.close(); } catch (e) {}
+    try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {}
+  }
+}
+
+runQA().catch(err => {
+  console.error('[CDP QA ERROR]', err);
+  try { server.close(); } catch (e) {}
+  process.exit(1);
+});

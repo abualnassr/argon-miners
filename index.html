@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#070a12" />
+  <link rel="icon" type="image/png" href="assets/sprites/gem.png" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <title>ARGON MINERS — Deep Core Excavation</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- TOP HUD BAR -->
+    <header id="hud-bar">
+      <div class="hud-left">
+        <button type="button" class="brand-pill" id="btn-title" title="Return to Title Screen" aria-label="Return to Title Screen">
+          <span class="brand-dot"></span>
+          <span class="brand-title">Argon Miners</span>
+        </button>
+        <div class="level-badge">
+          <span class="level-num" id="hud-level-num">STRATUM 1-01</span>
+          <span class="level-name" id="hud-level-name">First Cut</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="hud-stat gem-stat" id="hud-gem-box">
+          <span class="stat-icon">💎</span>
+          <span class="stat-label">Argon</span>
+          <span class="stat-value" id="hud-gems">0 / 6</span>
+        </div>
+        <div class="exit-status-pill" id="hud-exit-status">EXIT SEALED</div>
+        <div class="hud-stat" id="hud-shield-box" style="display:none; border-color:rgba(255,171,0,0.5);" title="Active Thermal Shield">
+          <span class="stat-icon">🛡️</span>
+          <span class="stat-value" id="hud-shields">1</span>
+        </div>
+        <div class="hud-stat" id="hud-bomb-box" style="display:none;" title="Seismic Charges [Space]">
+          <span class="stat-icon">🧨</span>
+          <span class="stat-value" id="hud-bombs">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="stat-label">Time</span>
+          <span class="stat-value" id="hud-time">00:00</span>
+        </div>
+        <span id="hud-par-delta" class="hud-stat" style="font-size:0.75rem; color:#69f0ae; display:none;" title="Live Delta vs 3-Star Par Time">±0.0s</span>
+      </div>
+
+      <div class="hud-right">
+        <button class="hud-btn accent" id="btn-super" title="Activate Bot Overdrive Superpower (F)">
+          <span>⚡</span><span class="btn-label"> Super</span>
+          <span class="stat-value" id="hud-super" style="font-size:0.78rem; color:#ffea00; margin-left:2px;">1</span>
+          <span class="kbd-hint">F</span>
+        </button>
+        <button class="hud-btn" id="btn-rewind" title="Chrono-Rewind 3 Seconds (Z)">
+          <span>⏪</span><span class="btn-label"> Rewind</span>
+          <span class="stat-value" id="hud-rewinds" style="font-size:0.78rem; color:#00e5ff; margin-left:2px;">3</span>
+          <span class="kbd-hint">Z</span>
+        </button>
+        <button class="hud-btn danger-btn" id="btn-restart" title="Instant Retry (R)">
+          <span>↻</span><span class="btn-label"> Retry</span>
+          <span class="kbd-hint">R</span>
+        </button>
+        <button class="hud-btn" id="btn-levels" title="Select Level (L)">
+          <span>☰</span><span class="btn-label"> Levels</span>
+          <span class="kbd-hint">L</span>
+        </button>
+        <button class="hud-btn accent" id="btn-editor" title="Level Workshop / Editor (E)">
+          <span>🛠</span><span class="btn-label"> Workshop</span>
+        </button>
+        <button class="hud-btn" id="btn-robot-select" title="Switch Robotic Miner & Special Perk (C)">
+          <span>🤖</span><span class="btn-label" id="robot-select-label"> Rusty</span>
+        </button>
+        <button class="hud-btn" id="btn-art-mode" title="Switch Render Engine: 3D PBR Diorama / 2D HD / 2D Vector (V)">
+          <span>🎨</span><span class="btn-label" id="art-mode-label"> 3D PBR</span>
+        </button>
+        <button class="hud-btn accent" id="btn-p2p" title="Serverless WebRTC P2P Multiplayer (Co-op / 1v1 Race)">
+          <span>🌐</span><span class="btn-label" data-i18n=" P2P"> P2P</span>
+        </button>
+        <button class="hud-btn" id="btn-lang" title="Switch Language: English / العربية RTL">
+          <span>🌍</span><span class="btn-label" id="lang-toggle-label"> عربي</span>
+        </button>
+        <button class="hud-btn" id="btn-music-track" title="Switch Background Music Track (T)">
+          <span>🎵</span><span class="btn-label" id="music-track-label"> T1: Caverns</span>
+        </button>
+        <button class="hud-btn" id="btn-touch-toggle" title="Toggle On-Screen Touch Controls" aria-label="Toggle On-Screen Touch Controls">
+          <span>🎮</span>
+        </button>
+        <button class="hud-btn" id="btn-audio" title="Toggle Sound & Synth Music (M)" aria-label="Toggle Sound and Music">
+          <span id="audio-icon">🔊</span>
+        </button>
+        <button class="hud-btn" id="btn-settings" title="Audio & Gameplay Settings" aria-label="Audio and Gameplay Settings">
+          <span>⚙️</span>
+        </button>
+        <button class="hud-btn" id="btn-fullscreen" title="Toggle Fullscreen Mode" aria-label="Toggle Fullscreen Mode">
+          <span>⛶</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN STAGE & CANVAS -->
+    <main id="stage-area">
+      <!-- Live 1v1 Crystal Race HUD Bar (shown during P2P Race) -->
+      <div id="p2p-race-hud" class="p2p-race-hud hidden">
+        <div class="race-side">
+          <span class="race-tag">YOU</span>
+          <div class="race-bar-track"><div id="race-you-bar" class="race-bar-fill you"></div></div>
+          <span id="race-you-stat">0/6</span>
+        </div>
+        <div class="race-vs">VS</div>
+        <div class="race-side">
+          <span class="race-tag rival">RIVAL</span>
+          <div class="race-bar-track"><div id="race-rival-bar" class="race-bar-fill rival"></div></div>
+          <span id="race-rival-stat">0/6</span>
+        </div>
+        <button class="hud-btn" id="btn-p2p-ping" title="Ping Cavern Location">📍</button>
+      </div>
+
+      <div id="canvas-wrapper">
+        <canvas id="game-canvas"></canvas>
+        <canvas id="game-canvas-3d" class="hidden"></canvas>
+      </div>
+
+      <!-- Live Softlock Warning Banner (Tiberium Watch Anti-Softlock Pattern) -->
+      <div id="softlock-banner" class="softlock-banner hidden" role="alert">
+        <span id="softlock-text" data-i18n="CAVERN UNSOLVABLE — [Z] REWIND OR [R] RETRY">⚠️ CAVERN UNSOLVABLE — [Z] REWIND OR [R] RETRY</span>
+        <div class="softlock-actions">
+          <button class="hud-btn accent" id="softlock-rewind-btn">⏪ [Z]</button>
+          <button class="hud-btn danger-btn" id="softlock-retry-btn">↻ [R]</button>
+        </div>
+      </div>
+
+      <!-- Tactical EVA Voice Subtitle Chip -->
+      <div id="eva-subtitle" class="eva-subtitle hidden" role="status" aria-live="polite"></div>
+
+      <!-- Interactive 5-Step Guided Boot-Camp Coach -->
+      <div id="bootcamp-coach" class="bootcamp-coach hidden" role="dialog" aria-label="Boot Camp Tutorial">
+        <div class="bootcamp-header">
+          <span class="bootcamp-badge" id="bootcamp-step-badge">BOOT CAMP — STEP 1 / 5</span>
+          <button class="hud-btn" id="bootcamp-skip-btn" data-i18n="Skip Tutorial">Skip Tutorial</button>
+        </div>
+        <h4 id="bootcamp-step-title">Digging &amp; Overhead Weight</h4>
+        <p id="bootcamp-step-body">Move with WASD or Arrow keys to carve earth.</p>
+        <div class="bootcamp-footer">
+          <button class="btn-primary" id="bootcamp-next-btn" style="padding:6px 14px; font-size:0.78rem;" data-i18n="Next Step →">Next Step →</button>
+        </div>
+      </div>
+
+      <!-- Instant Win / Lose Overlay (sibling of canvas-wrapper so small viewports never clip buttons) -->
+      <div id="instant-banner" class="hidden" role="status" aria-live="polite">
+        <div class="banner-title" id="banner-title">RIG CRUSHED</div>
+        <div class="banner-stars hidden" id="banner-stars"></div>
+        <div class="banner-sub" id="banner-sub">A falling boulder flattened your hover-rig.</div>
+        <div class="banner-actions">
+          <button class="btn-primary" id="banner-primary-btn">Retry [R / Space]</button>
+          <button class="btn-secondary hidden" id="banner-rewind-btn" style="border-color:#00e5ff; color:#00e5ff;">⏪ Rewind 3s [Z]</button>
+          <button class="btn-secondary" id="banner-secondary-btn">Level Select</button>
+        </div>
+      </div>
+
+      <div id="tactical-banner">
+        <strong>TIP:</strong> Hold direction to dig &amp; move. Hold <strong>SHIFT + Direction</strong> to drill or shove without stepping!
+      </div>
+    </main>
+
+    <!-- LEVEL EDITOR TOOLBAR (Visible in Editor Mode) -->
+    <section id="editor-bar" class="hidden">
+      <div class="palette-list" id="editor-palette"></div>
+      <div class="editor-controls-row">
+        <div class="editor-input-group">
+          <span>Title:</span>
+          <input type="text" id="ed-title" class="editor-input" value="Custom Cavern" style="width:125px;" />
+        </div>
+        <div class="editor-input-group">
+          <span>Size:</span>
+          <input type="number" id="ed-cols" class="editor-input num" min="12" max="24" value="18" />
+          <span>×</span>
+          <input type="number" id="ed-rows" class="editor-input num" min="9" max="15" value="11" />
+        </div>
+        <div class="editor-input-group">
+          <span>Gems Req:</span>
+          <input type="number" id="ed-gems" class="editor-input num" min="1" max="99" value="5" />
+          <button class="hud-btn" id="ed-auto-gems" title="Set required gems to all available gems on map">Auto</button>
+        </div>
+        <button class="hud-btn" id="ed-undo-btn" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button class="hud-btn" id="ed-redo-btn" title="Redo (Ctrl+Y)">↷ Redo</button>
+        <button class="hud-btn accent" id="ed-test-btn">▶ Test Play</button>
+        <button class="hud-btn" id="ed-save-btn">💾 Save</button>
+        <button class="hud-btn" id="ed-export-btn" title="Download .argon Level File">📥 Export</button>
+        <button class="hud-btn" id="ed-import-btn" title="Load .argon Level File">📤 Import</button>
+        <input type="file" id="ed-import-file" accept=".argon,.json" style="display:none;" />
+        <button class="hud-btn" id="ed-share-btn">🔗 Share Link</button>
+        <button class="hud-btn danger-btn" id="ed-clear-btn">Clear</button>
+      </div>
+    </section>
+
+    <!-- TOUCH CONTROLS DOCK (Auto-shown on Mobile/Touch or via Toggle) -->
+    <footer id="touch-controls">
+      <div class="dpad-cluster" id="dpad-zone">
+        <div class="dpad-base"></div>
+        <div class="dpad-btn dpad-up" data-dir="UP">▲</div>
+        <div class="dpad-btn dpad-down" data-dir="DOWN">▼</div>
+        <div class="dpad-btn dpad-left" data-dir="LEFT">◀</div>
+        <div class="dpad-btn dpad-right" data-dir="RIGHT">▶</div>
+        <div class="dpad-center"></div>
+      </div>
+
+      <div class="touch-right-cluster">
+        <div class="touch-action-row">
+          <button class="touch-pill-btn" id="touch-super-btn" style="border-color:rgba(255,234,0,0.55); color:#ffea00;">
+            <span>⚡ SUPER</span>
+            <small id="touch-super-sub" style="font-size:0.62rem;opacity:0.85;">1 Ready</small>
+          </button>
+          <button class="touch-pill-btn" id="touch-rewind-btn" style="border-color:rgba(0,229,255,0.5); color:#00e5ff;">
+            <span>⏪ REWIND</span>
+            <small id="touch-rewind-sub" style="font-size:0.62rem;opacity:0.85;">3 Left</small>
+          </button>
+          <button class="touch-pill-btn" id="touch-snap-btn">
+            <span>⚡ SNAP DRILL</span>
+            <small style="font-size:0.62rem;opacity:0.75;">Hold + Dir</small>
+          </button>
+          <button class="touch-pill-btn bomb-btn" id="touch-bomb-btn" style="display:none;">
+            <span>🧨 CHARGE</span>
+            <small style="font-size:0.62rem;opacity:0.75;">Drop Bomb</small>
+          </button>
+          <button class="touch-pill-btn retry-btn" id="touch-retry-btn">
+            <span>↻ RETRY</span>
+            <small style="font-size:0.62rem;opacity:0.75;">Instant</small>
+          </button>
+        </div>
+        <div class="touch-help-note">
+          4-Button Pad Mode • Tap = 1 tile, Hold = robot speed • Hold SNAP + Pad = drill
+        </div>
+      </div>
+    </footer>
+
+    <!-- ==================== OVERLAY 1: TITLE SCREEN ==================== -->
+    <div id="title-overlay" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Argon Miners Title Screen">
+      <div class="modal-card">
+        <div class="hero-header">
+          <span class="hero-eyebrow" data-i18n="ARGON MINERS 2.0 • 2.5D PBR DIORAMA">ARGON MINERS 2.0 • 2.5D PBR DIORAMA</span>
+          <h1 class="hero-title" data-i18n="ARGON MINERS">ARGON MINERS</h1>
+          <p class="hero-subtitle" data-i18n="Read the terrain → Dig the earth → Disturb the weight above you → Grab the glowing Argon crystals → Escape what you set off.">
+            Read the terrain &rarr; Dig the earth &rarr; Disturb the weight above you &rarr; Grab the glowing Argon crystals &rarr; Escape what you set off.
+          </p>
+        </div>
+
+        <div class="cta-row">
+          <button class="btn-primary" id="title-play-btn" data-i18n="▶ Launch Expedition">▶ Launch Expedition</button>
+          <button class="btn-secondary" id="title-levels-btn" data-i18n="☰ Campaigns & Levels (7 Campaigns)">☰ Campaigns &amp; Levels (7 Campaigns)</button>
+          <button class="btn-secondary" id="title-p2p-btn" data-i18n="🌐 Multiplayer (P2P)">🌐 Multiplayer (P2P)</button>
+          <button class="btn-secondary" id="title-bootcamp-btn" data-i18n="🎓 Boot Camp">🎓 Boot Camp</button>
+          <button class="btn-secondary" id="title-editor-btn" data-i18n="🛠 Level Workshop">🛠 Level Workshop</button>
+          <a class="btn-secondary" href="v1/" style="text-decoration:none; display:inline-flex; align-items:center;" data-i18n="📦 Classic 2D (v1)">📦 Classic 2D (v1)</a>
+        </div>
+
+        <!-- 4-Character Robotic Miner & Special Perk Selector -->
+        <div class="robot-selector-section">
+          <div class="robot-selector-row">
+            <button class="robot-card active" data-robot="robot1">
+              <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT1"></canvas>
+              <div class="robot-card-info">
+                <div class="robot-card-title">1. RUSTY</div>
+                <div class="robot-card-sub">Fast Push + Long Wobble</div>
+              </div>
+            </button>
+            <button class="robot-card" data-robot="robot2">
+              <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT2"></canvas>
+              <div class="robot-card-info">
+                <div class="robot-card-title">2. SPARKY</div>
+                <div class="robot-card-sub">Fast Dig + Drill Cracked Walls</div>
+              </div>
+            </button>
+            <button class="robot-card" data-robot="robot3">
+              <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT3"></canvas>
+              <div class="robot-card-info">
+                <div class="robot-card-title">3. VULCAN</div>
+                <div class="robot-card-sub">1 Shield + 1 Bonus Charge</div>
+              </div>
+            </button>
+            <button class="robot-card" data-robot="robot4">
+              <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT4"></canvas>
+              <div class="robot-card-info">
+                <div class="robot-card-title">4. AERO</div>
+                <div class="robot-card-sub">+20% Speed + Gem Tractor</div>
+              </div>
+            </button>
+          </div>
+          <div class="robot-perk-banner" id="robot-perk-banner">
+            <strong>🤖 RUSTY PERK:</strong> Power Clamps push boulders at full walking speed. Hard-Hat Brace delays overhead boulder drops (0.45s vs 0.26s).
+          </div>
+        </div>
+
+        <!-- 4-Track Soundtrack Selector Bar -->
+        <div style="display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
+          <span style="font-size:0.74rem; font-weight:800; color:var(--argon-cyan); text-transform:uppercase; letter-spacing:0.06em;">🎵 Soundtrack:</span>
+          <button class="hud-btn track-select-pill accent" data-track="0">1. Crystal Caverns</button>
+          <button class="hud-btn track-select-pill" data-track="1">2. Magma Pulse</button>
+          <button class="hud-btn track-select-pill" data-track="2">3. Argon Chiptune</button>
+          <button class="hud-btn track-select-pill" data-track="3">4. Deep Core Chill</button>
+        </div>
+
+        <div style="border-top:1px solid var(--border-subtle); padding-top:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:0.76rem; font-weight:800; color:var(--argon-cyan); letter-spacing:0.08em; text-transform:uppercase;">
+              Field Guide &amp; Subterranean Hazards
+            </span>
+            <span style="font-size:0.74rem; color:var(--text-muted);">
+              Desktop: <strong>WASD / Arrows</strong> to Move, <strong>Shift+Dir</strong> to Snap-Drill, <strong>Space</strong> for Charge, <strong>R</strong> Retry &nbsp;|&nbsp; Phone: <strong>Hold D-Pad or Mine</strong>
+            </span>
+          </div>
+
+          <div class="legend-grid" id="title-legend-grid">
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="MINER"></canvas>
+              <div class="legend-text">
+                <h4>Hover-Rig &amp; Support</h4>
+                <p>Holds up resting boulders directly above you. Step away and they wobble, then fall!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="BOULDER"></canvas>
+              <div class="legend-text">
+                <h4>Heavy Boulders</h4>
+                <p>Wobble before falling. Roll off other boulders &amp; gems. Push sideways to build bridges or shutters.</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="GEM"></canvas>
+              <div class="legend-text">
+                <h4>Argon Gems &amp; Exit</h4>
+                <p>Collect enough gems to unseal the blast doors, then reach the extraction beacon alive.</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="LAVA"></canvas>
+              <div class="legend-text">
+                <h4>Spreading Magma</h4>
+                <p>Creeps into every open tunnel. Only earth, rock, and boulders hold it back—dig out or dam it in!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="LASER"></canvas>
+              <div class="legend-text">
+                <h4>Laser Emitters</h4>
+                <p>Fires lethal ruby beams across open space. Leave dirt or push a boulder in front as a shutter.</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="WISP"></canvas>
+              <div class="legend-text">
+                <h4>Plasma Wisps</h4>
+                <p>Patrol by hugging walls. Fatal to touch—drop a boulder on one to burst it into a 3×3 ring of gems!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="HUNTER"></canvas>
+              <div class="legend-text">
+                <h4>Stalker Hunters</h4>
+                <p>Actively track you through open tunnels. Lure them under a hanging boulder or into a laser beam!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="NITRO"></canvas>
+              <div class="legend-text">
+                <h4>Volatile Nitro &amp; Gates</h4>
+                <p>Explodes in a 3×3 blast when dropped or struck, shattering cracked walls. Boulders activate switch plates!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="WARP"></canvas>
+              <div class="legend-text">
+                <h4>Quantum Warp Pads (C2)</h4>
+                <p>Step onto a Warp Pad—or push/drop a boulder or Nitro barrel onto one—to teleport across solid rock!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="CRYO"></canvas>
+              <div class="legend-text">
+                <h4>Cryo-Stasis Cores (C3)</h4>
+                <p>Petrifies nearby molten magma into diggable earth (7×7), halts lava flow, and freezes enemies!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="BOUNCE"></canvas>
+              <div class="legend-text">
+                <h4>Bounce Pads &amp; Creepers (C4)</h4>
+                <p>Mushroom Pads ricochet falling boulders up to 3 tiles sideways! Crush Spore Creepers for 3 Gems + a Pad!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="PRISM"></canvas>
+              <div class="legend-text">
+                <h4>Prism Mirrors &amp; Teslas (C5)</h4>
+                <p>Push or Shift+Dir rotate 45° Prisms to bend Lasers 90° and overload boulder-proof Tesla Sentries!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="GEYSER"></canvas>
+              <div class="legend-text">
+                <h4>Hydro-Geysers &amp; Anglers (C6)</h4>
+                <p>Geyser Vents float boulders &amp; Nitro 4 tiles upward! Crush earth-burrowing Mecha-Anglers for 5 Gems!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="PHASE"></canvas>
+              <div class="legend-text">
+                <h4>Phase Blocks &amp; Wraiths (C7)</h4>
+                <p>Phase Blocks toggle solid/open every 3.2s! Crush wall-blinking Void Wraiths for a 9-Gem burst!</p>
+              </div>
+            </div>
+            <div class="legend-item">
+              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="BOSS"></canvas>
+              <div class="legend-text">
+                <h4>Emperor Bosses (C3/C5/C6/C7)</h4>
+                <p>Multi-HP Dreadnought Bosses in Campaign Finales (up to 5 HP in 7-12). Crush or blast for massive Gems!</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== OVERLAY 2: LEVEL SELECT ==================== -->
+    <div id="levels-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="levels-modal-title">
+      <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+          <div>
+            <span class="hero-eyebrow" style="margin-bottom:4px;">7 EXPEDITION CAMPAIGNS • 84 SECTORS • 252 STARS</span>
+            <h2 style="font-size:1.5rem; font-weight:900; color:#fff;" id="levels-modal-title">SELECT CAMPAIGN &amp; STRATUM</h2>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="total-stars-badge" style="font-size:0.84rem; font-weight:900; color:#ffd600; background:rgba(255,214,0,0.12); border:1px solid rgba(255,214,0,0.4); padding:6px 12px; border-radius:999px;">⭐ 0 / 252</span>
+            <button class="btn-secondary" id="levels-editor-btn" style="padding:8px 14px; font-size:0.8rem;">🛠 New Custom Level</button>
+            <button class="btn-secondary" id="levels-close-btn" style="padding:8px 14px; font-size:0.8rem;">✕ Close</button>
+          </div>
+        </div>
+
+        <!-- 7-Campaign Selector Tabs -->
+        <div class="campaign-tabs-row" id="campaign-tabs-row"></div>
+        <div class="campaign-subtitle-bar" id="campaign-subtitle-bar"></div>
+
+        <div class="levels-grid" id="campaign-levels-grid"></div>
+
+        <div id="custom-levels-section" class="hidden" style="margin-top:18px; border-top:1px solid var(--border-subtle); padding-top:14px;">
+          <h3 style="font-size:0.95rem; font-weight:800; color:var(--argon-cyan); margin-bottom:10px;">YOUR WORKSHOP LEVELS</h3>
+          <div class="levels-grid" id="custom-levels-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== OVERLAY 3: SHARE / IMPORT LEVEL MODAL ==================== -->
+    <div id="share-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Share or Import Level">
+      <div class="modal-card" style="max-width:560px;">
+        <h3 style="font-size:1.2rem; font-weight:900; margin-bottom:8px; color:var(--argon-cyan);">SHARE OR IMPORT LEVEL</h3>
+        <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">
+          Copy the shareable URL or level JSON below to send to family &amp; friends, or paste a level code to play/edit it:
+        </p>
+        <textarea id="share-textarea" style="width:100%; height:130px; background:#060911; color:#00e5ff; border:1px solid var(--border-glow); border-radius:8px; padding:10px; font-family:var(--font-mono); font-size:0.75rem; margin-bottom:12px;"></textarea>
+        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+          <button class="btn-secondary" id="share-copy-url-btn" style="padding:8px 14px; font-size:0.8rem;">🔗 Copy Shareable Link</button>
+          <button class="btn-primary" id="share-load-btn" style="padding:8px 16px; font-size:0.8rem;">📥 Load Pasted Level</button>
+          <button class="btn-secondary" id="share-close-btn" style="padding:8px 14px; font-size:0.8rem;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== OVERLAY 4: SETTINGS MODAL ==================== -->
+    <div id="settings-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Audio and Gameplay Settings">
+      <div class="modal-card" style="max-width:520px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h3 style="font-size:1.3rem; font-weight:900; color:var(--argon-cyan); margin:0;">⚙️ AUDIO &amp; GAMEPLAY SETTINGS</h3>
+          <button class="btn-secondary" id="settings-close-btn" style="padding:6px 12px; font-size:0.8rem;">✕ Close</button>
+        </div>
+
+        <div class="settings-group">
+          <label style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:700; margin-bottom:6px;">
+            <span>🎵 Music Volume</span>
+            <span id="music-vol-label" style="color:var(--argon-cyan);">75%</span>
+          </label>
+          <input type="range" id="setting-music-vol" min="0" max="100" value="75" class="setting-slider" style="width:100%; accent-color:var(--argon-cyan);" />
+        </div>
+
+        <div class="settings-group" style="margin-top:14px;">
+          <label style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:700; margin-bottom:6px;">
+            <span data-i18n="🔊 Sound Effects (SFX)">🔊 Sound Effects (SFX)</span>
+            <span id="sfx-vol-label" style="color:var(--argon-cyan);">85%</span>
+          </label>
+          <input type="range" id="setting-sfx-vol" min="0" max="100" value="85" class="setting-slider" style="width:100%; accent-color:var(--argon-cyan);" />
+        </div>
+
+        <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <div style="font-size:0.85rem; font-weight:700;" data-i18n="🎨 Render Engine">🎨 Render Engine</div>
+            <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="Switch between 2.5D WebGL PBR Diorama, 2D HD Sprites, or Vector">Switch between 2.5D WebGL PBR Diorama, 2D HD Sprites, or Vector</div>
+          </div>
+          <select id="setting-render-mode" class="editor-input" style="padding:5px 8px; font-size:0.78rem; cursor:pointer;">
+            <option value="3d">2.5D WebGL PBR Diorama</option>
+            <option value="sprites">2D HD Sprites</option>
+            <option value="vector">2D Vector Art</option>
+          </select>
+        </div>
+
+        <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <div style="font-size:0.85rem; font-weight:700;" data-i18n="🌍 Language / اللغة">🌍 Language / اللغة</div>
+            <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="Instant bilingual English & Arabic RTL interface">Instant bilingual English &amp; Arabic RTL interface</div>
+          </div>
+          <select id="setting-lang-select" class="editor-input" style="padding:5px 8px; font-size:0.78rem; cursor:pointer;">
+            <option value="en">English (LTR)</option>
+            <option value="ar">العربية (RTL)</option>
+          </select>
+        </div>
+
+        <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-size:0.85rem; font-weight:700;" data-i18n="🗣️ EVA Voice Callouts">🗣️ EVA Voice Callouts</div>
+            <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="Spoken sci-fi tactical alerts for exit, shields & softlocks">Spoken sci-fi tactical alerts for exit, shields &amp; softlocks</div>
+          </div>
+          <input type="checkbox" id="setting-eva-toggle" checked style="width:18px; height:18px; accent-color:var(--argon-cyan); cursor:pointer;" />
+        </div>
+
+        <div id="mobile-only-settings" class="mobile-only-settings">
+          <div class="settings-group" style="margin-top:16px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+            <div>
+              <div style="font-size:0.85rem; font-weight:700;">🎮 Mobile Movement Mode</div>
+              <div style="font-size:0.72rem; color:var(--text-muted);">Exclusive recognizer: Fixed 4-Button Pad or 4-Way Swipe + Hold</div>
+            </div>
+            <select id="setting-control-mode" class="editor-input" style="padding:5px 8px; font-size:0.78rem; cursor:pointer;">
+              <option value="pad">4-Button Pad (Default)</option>
+              <option value="swipe">4-Way Swipe + Hold</option>
+            </select>
+          </div>
+
+          <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+            <div>
+              <div style="font-size:0.85rem; font-weight:700;">↔️ Control Side (Mirror)</div>
+              <div style="font-size:0.72rem; color:var(--text-muted);">Place movement pad &amp; Snap-Drill under preferred thumbs</div>
+            </div>
+            <select id="setting-dpad-pos" class="editor-input" style="padding:5px 8px; font-size:0.78rem; cursor:pointer;">
+              <option value="left">Pad Left / Drill Right</option>
+              <option value="right">Pad Right / Drill Left</option>
+            </select>
+          </div>
+
+          <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:0.85rem; font-weight:700;">🕹️ Floating Swipe Indicator</div>
+              <div style="font-size:0.72rem; color:var(--text-muted);">Render glowing anchor ring under active swipe thumb</div>
+            </div>
+            <input type="checkbox" id="setting-joy-toggle" checked style="width:18px; height:18px; accent-color:var(--argon-cyan); cursor:pointer;" />
+          </div>
+
+          <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:0.85rem; font-weight:700;">📳 Mobile Haptics &amp; iOS Taptic</div>
+              <div style="font-size:0.72rem; color:var(--text-muted);">Subtle tactile feedback on swipes, digging &amp; boulder nudges</div>
+            </div>
+            <input type="checkbox" id="setting-haptic-toggle" checked style="width:18px; height:18px; accent-color:var(--argon-cyan); cursor:pointer;" />
+          </div>
+        </div>
+
+        <div style="margin-top:20px; border-top:1px solid var(--border-subtle); padding-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="hud-btn" id="setting-achievements-btn" style="padding:6px 12px; font-size:0.74rem; border-color:rgba(255,171,0,0.45); color:#ffab00;">🏆 Achievements</button>
+            <button class="hud-btn danger-btn" id="setting-reset-progress-btn" style="padding:6px 12px; font-size:0.72rem;">⚠️ Reset Saved Progress</button>
+          </div>
+          <button class="btn-primary" id="settings-save-btn" style="padding:6px 16px; font-size:0.8rem;">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== OVERLAY 5: SERVERLESS WEBRTC P2P MODAL ==================== -->
+    <div id="p2p-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="WebRTC P2P Multiplayer">
+      <div class="modal-card" style="max-width:580px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="font-size:1.25rem; font-weight:900; color:var(--argon-cyan); margin:0;" data-i18n="🌐 SERVERLESS WEBRTC P2P">🌐 SERVERLESS WEBRTC P2P</h3>
+          <button class="btn-secondary" id="p2p-close-btn" style="padding:6px 12px; font-size:0.8rem;" data-i18n="✕ Close">✕ Close</button>
+        </div>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;" data-i18n="Zero backend servers — direct peer-to-peer Co-op Excavation or 1v1 Crystal Race via a 1-click invite link.">
+          Zero backend servers — direct peer-to-peer Co-op Excavation or 1v1 Crystal Race via a 1-click invite link.
+        </p>
+
+        <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center;">
+          <select id="p2p-mode-select" class="editor-input" style="padding:7px 10px; font-size:0.8rem; flex:1;">
+            <option value="coop" data-i18n="2P Co-op Excavation">🤝 2P Co-op Excavation</option>
+            <option value="race" data-i18n="1v1 Crystal Race">🏁 1v1 Crystal Race (with Seismic Sabotage)</option>
+          </select>
+          <span id="p2p-status-pill" class="exit-status-pill" style="font-size:0.72rem;">OFFLINE</span>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button class="btn-primary" id="p2p-create-btn" style="padding:8px 14px; font-size:0.8rem;" data-i18n="Create Room & Copy Invite Link">Create Room &amp; Copy Invite Link</button>
+          <button class="btn-secondary" id="p2p-join-btn" style="padding:8px 14px; font-size:0.8rem;" data-i18n="Join Room (Paste Offer / Link)">Join Room (Paste Offer / Link)</button>
+          <button class="btn-secondary" id="p2p-answer-btn" style="padding:8px 14px; font-size:0.8rem;" data-i18n="Complete Handshake (Host Paste Answer)">Complete Handshake</button>
+          <button class="hud-btn danger-btn" id="p2p-disconnect-btn" style="padding:8px 12px; font-size:0.78rem;" data-i18n="Disconnect">Disconnect</button>
+        </div>
+
+        <textarea id="p2p-signal-box" placeholder="Invite link (#p2p=...) or reply code appears here — paste peer code here..." style="width:100%; height:94px; background:#060911; color:#00e5ff; border:1px solid var(--border-glow); border-radius:8px; padding:10px; font-family:var(--font-mono); font-size:0.72rem; margin-bottom:10px;"></textarea>
+
+        <div id="p2p-chat-section" style="border-top:1px solid var(--border-subtle); padding-top:10px;">
+          <div id="p2p-chat-log" style="max-height:92px; overflow-y:auto; font-size:0.76rem; color:#cbd5e1; margin-bottom:8px; display:flex; flex-direction:column; gap:4px;"></div>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="p2p-chat-input" class="editor-input" placeholder="Tactical chat..." style="flex:1; padding:6px 10px; font-size:0.78rem;" />
+            <button class="hud-btn accent" id="p2p-chat-send-btn" data-i18n="Send">Send</button>
+            <button class="hud-btn" id="p2p-modal-ping-btn" data-i18n="Ping Cavern">📍 Ping</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACHIEVEMENTS MODAL -->
+    <div id="achievements-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Expedition Achievements">
+      <div class="modal-card" style="max-width:560px;">
+        <div class="levels-header">
+          <div>
+            <h2>🏆 Expedition Achievements</h2>
+            <p class="banner-sub" id="achievements-summary" style="margin-bottom:0;">0 / 5 Unlocked</p>
+          </div>
+          <button class="hud-btn" id="achievements-close-btn">✕ Close</button>
+        </div>
+        <div id="achievements-list" style="display:flex; flex-direction:column; gap:10px; margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <!-- ACHIEVEMENT TOAST NOTIFICATION -->
+    <div id="achievement-toast" class="achievement-toast hidden" role="status" aria-live="polite">
+      <div class="toast-icon">🏆</div>
+      <div class="toast-body">
+        <div class="toast-title">ACHIEVEMENT UNLOCKED</div>
+        <div class="toast-desc" id="achievement-toast-desc">Deep Core Excavator</div>
+      </div>
+    </div>
+
+    <!-- GENERAL STATUS TOAST (Editor, Locked Rigs, Share Feedback — visible above modals) -->
+    <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Game Scripts (Argon Miners 2.0: Three.js r170 + Meshopt + GLSL Diorama + WebRTC P2P + EN/AR RTL) -->
+  <script src="vendor/meshopt_decoder.js"></script>
+  <script type="module" src="js/three-boot.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/eva.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/assets-http.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/glb-loader.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/renderer3d.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/mobile-controls.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

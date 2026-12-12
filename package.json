@@ -1,0 +1,13 @@
+{
+  "name": "argon-miners",
+  "version": "2.0.0",
+  "description": "Argon Miners 2.0 — 2.5D WebGL PBR Diorama Excavation Game with Custom GLSL, WebRTC P2P & EN/AR RTL",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/build.js",
+    "test": "node tests/run_tests.js",
+    "qa": "node tools/cdp.js"
+  },
+  "license": "MIT"
+}

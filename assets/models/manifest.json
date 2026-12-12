@@ -1,0 +1,102 @@
+{
+  "version": 2,
+  "generator": "meshy-6 + quant_glb.py (512px WebP + INT16/INT8/UINT16)",
+  "models": {
+    "robot1": {
+      "file": "robot1.glb",
+      "wave": 1,
+      "span": 0.94,
+      "bytes": 395152
+    },
+    "robot2": {
+      "file": "robot2.glb",
+      "wave": 1,
+      "span": 0.94,
+      "bytes": 411720
+    },
+    "robot3": {
+      "file": "robot3.glb",
+      "wave": 1,
+      "span": 0.96,
+      "bytes": 317080
+    },
+    "robot4": {
+      "file": "robot4.glb",
+      "wave": 1,
+      "span": 0.94,
+      "bytes": 374376
+    },
+    "gem": {
+      "file": "gem.glb",
+      "wave": 1,
+      "span": 0.86,
+      "bytes": 248080
+    },
+    "boulder": {
+      "file": "boulder.glb",
+      "wave": 1,
+      "span": 0.88,
+      "bytes": 271640
+    },
+    "cracked": {
+      "file": "cracked.glb",
+      "wave": 1,
+      "span": 0.98,
+      "bytes": 235536
+    },
+    "exit_sealed": {
+      "file": "exit_sealed.glb",
+      "wave": 1,
+      "span": 1.02,
+      "bytes": 252312
+    },
+    "portal": {
+      "file": "portal.glb",
+      "wave": 1,
+      "span": 1.02,
+      "bytes": 242908
+    },
+    "tnt": {
+      "file": "tnt.glb",
+      "wave": 1,
+      "span": 0.72,
+      "bytes": 236240
+    },
+    "nitro": {
+      "file": "nitro.glb",
+      "wave": 1,
+      "span": 0.84,
+      "bytes": 251120
+    },
+    "wisp": {
+      "file": "wisp.glb",
+      "wave": 1,
+      "span": 0.84,
+      "bytes": 308252
+    },
+    "hunter": {
+      "file": "hunter.glb",
+      "wave": 1,
+      "span": 0.9,
+      "bytes": 325336
+    },
+    "boss_mech": {
+      "file": "boss_mech.glb",
+      "wave": 2,
+      "span": 1.25,
+      "bytes": 327700
+    },
+    "cryo_orb": {
+      "file": "cryo_orb.glb",
+      "wave": 2,
+      "span": 0.84,
+      "bytes": 452232
+    },
+    "force_gate": {
+      "file": "force_gate.glb",
+      "wave": 2,
+      "span": 0.96,
+      "bytes": 504424
+    }
+  }
+}
