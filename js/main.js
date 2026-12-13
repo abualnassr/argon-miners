@@ -12,7 +12,8 @@
     'upgrade-draft-overlay',
     'endless-setup-overlay',
     'mastery-overlay',
-    'leaderboard-overlay'
+    'leaderboard-overlay',
+    'guide-overlay'
   ];
 
   function safeParseObject(raw) {
@@ -84,7 +85,8 @@
         selectedRobot: 'robot1',
         artMode: 'sprites',
         evaVoice: true,
-        postFx: true
+        postFx: true,
+        screenShake: 'subtle'
       };
       this.loadAppSettings();
       if (this.settings.artMode === '3d') {
@@ -121,6 +123,7 @@
       this.updateRobotCardsState();
       this.updateTitlePlayButton();
       this.setRenderMode(this.settings.artMode || 'sprites', false);
+      this.applyShakeSetting(this.settings.screenShake || 'subtle');
       if (this.postfx) {
         this.postfx.setEnabled(this.settings.postFx !== false);
       }
@@ -229,6 +232,7 @@
 
     openModal(id) {
       this.closeAllModals(id);
+      this.hideDiscoveryCard();
       this.clearInputState();
       const el = document.getElementById(id);
       if (el) el.classList.remove('hidden');
@@ -569,6 +573,9 @@
       if (!keepTitleOpen) {
         this.closeAllModals();
         window.ArgonAudio.startMusic();
+        this.checkCodexDiscoveries();
+      } else {
+        this.hideDiscoveryCard();
       }
 
       document.getElementById('hud-level-num').textContent = lvlObj.code || `STRATUM ${lvlObj.id || ''}`;
@@ -1135,6 +1142,7 @@
         const joyToggle = document.getElementById('setting-joy-toggle');
         const hapToggle = document.getElementById('setting-haptic-toggle');
         const fxToggle = document.getElementById('setting-postfx-toggle');
+        const shakeSel = document.getElementById('setting-shake-select');
         if (mSlider) mSlider.value = this.settings.musicVolume;
         if (sSlider) sSlider.value = this.settings.sfxVolume;
         if (modeSel) modeSel.value = this.settings.controlMode === 'swipe' ? 'swipe' : 'pad';
@@ -1142,6 +1150,7 @@
         if (joyToggle) joyToggle.checked = this.settings.floatingJoystick;
         if (hapToggle) hapToggle.checked = this.settings.haptics;
         if (fxToggle) fxToggle.checked = this.settings.postFx !== false;
+        if (shakeSel) shakeSel.value = this.settings.screenShake || 'subtle';
         const mLabel = document.getElementById('music-vol-label');
         if (mLabel) mLabel.textContent = `${this.settings.musicVolume}%`;
         const sLabel = document.getElementById('sfx-vol-label');
@@ -1242,6 +1251,25 @@
           );
         });
       }
+
+      const shakeSel = document.getElementById('setting-shake-select');
+      if (shakeSel) {
+        shakeSel.value = this.settings.screenShake || 'subtle';
+        shakeSel.addEventListener('change', e => {
+          this.settings.screenShake = e.target.value;
+          this.applyShakeSetting(this.settings.screenShake);
+          this.saveAppSettings();
+        });
+      }
+
+      bindTap('title-track-btn', () => this.cycleMusicTrack());
+      bindTap('title-lang-btn', () => {
+        if (window.ArgonI18n) window.ArgonI18n.toggleLang();
+      });
+      bindTap('title-guide-btn', () => this.openFieldGuide());
+      bindTap('btn-guide', () => this.openFieldGuide());
+      bindTap('guide-close-btn', () => this.closeAllModals());
+      bindTap('discovery-next-btn', () => this.advanceDiscoveryCard());
 
       // Mobile 1-Tap Full-Cavern Overview Peek button
       bindTap('btn-mobile-peek', () => {
@@ -1410,6 +1438,8 @@
       if (!info) return;
       const lbl = document.getElementById('music-track-label');
       if (lbl) lbl.textContent = ` ${info.short}`;
+      const titleTrackBtn = document.getElementById('title-track-btn');
+      if (titleTrackBtn) titleTrackBtn.textContent = `♪ ${info.name}`;
       document.querySelectorAll('.track-select-pill').forEach(btn => {
         btn.classList.toggle('accent', Number(btn.getAttribute('data-track')) === info.id);
       });
@@ -1482,6 +1512,125 @@
       return this.currentLevelIndex || 0;
     }
 
+    applyShakeSetting(level) {
+      const map = { off: 0, subtle: 0.65, full: 1.1 };
+      const scale = map[level] !== undefined ? map[level] : 0.65;
+      if (this.renderer) this.renderer.shakeScale = scale;
+    }
+
+    checkCodexDiscoveries() {
+      if (!window.ArgonCodex || !this.engine) return;
+      // Don't overlap with Boot Camp tutorial
+      if (window.ArgonTutorial && window.ArgonTutorial.active) {
+        this.hideDiscoveryCard();
+        return;
+      }
+      const queued = window.ArgonCodex.queueNewForEngine(this.engine);
+      if (queued.length > 0) {
+        this.renderDiscoveryCard();
+      } else {
+        this.hideDiscoveryCard();
+      }
+    }
+
+    hideDiscoveryCard() {
+      const card = document.getElementById('discovery-card');
+      if (card) card.classList.add('hidden');
+      if (window.ArgonCodex) window.ArgonCodex.dismissAll();
+    }
+
+    advanceDiscoveryCard() {
+      if (!window.ArgonCodex) return;
+      const next = window.ArgonCodex.advance();
+      if (next) {
+        this.renderDiscoveryCard();
+      } else {
+        this.hideDiscoveryCard();
+      }
+    }
+
+    renderDiscoveryCard() {
+      const card = document.getElementById('discovery-card');
+      const entry = window.ArgonCodex && window.ArgonCodex.activeEntry;
+      if (!card || !entry) {
+        if (card) card.classList.add('hidden');
+        return;
+      }
+      const isAr = window.ArgonI18n && window.ArgonI18n.isAr();
+      const remaining = (window.ArgonCodex.queue && window.ArgonCodex.queue.length) || 0;
+
+      card.classList.remove('hidden', 'cat-monster', 'cat-hazard', 'cat-prop');
+      card.classList.add(`cat-${entry.category}`);
+
+      const tagLabels = {
+        monster: isAr ? 'وحش جديد' : 'NEW MONSTER',
+        hazard: isAr ? 'خطر جديد' : 'NEW HAZARD',
+        prop: isAr ? 'أداة جديدة' : 'NEW PROP'
+      };
+      const tagEl = document.getElementById('discovery-tag');
+      const cntEl = document.getElementById('discovery-count');
+      const titEl = document.getElementById('discovery-title');
+      const howEl = document.getElementById('discovery-how');
+      const tipEl = document.getElementById('discovery-tip');
+      const btnEl = document.getElementById('discovery-next-btn');
+      const icoEl = document.getElementById('discovery-icon-canvas');
+
+      if (tagEl) tagEl.textContent = tagLabels[entry.category] || 'INTEL';
+      if (cntEl) cntEl.textContent = remaining > 0 ? `+${remaining} more` : '';
+      if (titEl) titEl.textContent = isAr ? entry.nameAr : entry.name;
+      if (howEl) howEl.textContent = isAr ? entry.howAr : entry.how;
+      if (tipEl) tipEl.textContent = `${isAr ? 'نصيحة: ' : 'Tip: '}${isAr ? entry.tipAr : entry.tip}`;
+      if (btnEl) btnEl.textContent = remaining > 0 ? (isAr ? 'التالي ←' : 'Next →') : (isAr ? 'فهمت' : 'Got it');
+      if (icoEl) {
+        icoEl.setAttribute('data-preview', entry.preview);
+        this.renderer.renderLegendIcons();
+      }
+    }
+
+    openFieldGuide() {
+      if (!window.ArgonCodex) return;
+      const isAr = window.ArgonI18n && window.ArgonI18n.isAr();
+      const presentIds = window.ArgonCodex.getPresentIds(this.engine);
+
+      const renderList = (containerId, entries) => {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.innerHTML = '';
+        for (const item of entries) {
+          const row = document.createElement('div');
+          row.className = 'codex-item';
+          row.innerHTML = `
+            <canvas class="legend-canvas-icon" width="46" height="46" data-preview="${item.preview}" style="flex-shrink:0;"></canvas>
+            <div>
+              <div class="codex-item-title"></div>
+              <div class="codex-item-how"></div>
+              <div class="codex-item-tip"></div>
+            </div>
+          `;
+          row.querySelector('.codex-item-title').textContent = isAr ? item.nameAr : item.name;
+          row.querySelector('.codex-item-how').textContent = isAr ? item.howAr : item.how;
+          row.querySelector('.codex-item-tip').textContent = `${isAr ? 'نصيحة: ' : 'Tip: '}${isAr ? item.tipAr : item.tip}`;
+          el.appendChild(row);
+        }
+      };
+
+      const sectorSec = document.getElementById('guide-current-sector');
+      if (sectorSec) {
+        if (presentIds.length > 0) {
+          sectorSec.classList.remove('hidden');
+          renderList('guide-sector-grid', presentIds.map(id => window.ArgonCodex.getEntry(id)).filter(Boolean));
+        } else {
+          sectorSec.classList.add('hidden');
+        }
+      }
+
+      renderList('guide-monsters-grid', window.ArgonCodex.ENTRIES.filter(e => e.category === 'monster'));
+      renderList('guide-props-grid', window.ArgonCodex.ENTRIES.filter(e => e.category !== 'monster'));
+
+      this.openModal('guide-overlay');
+      this.renderer.renderLegendIcons();
+    }
+
     updateTitlePlayButton() {
       const btn = document.getElementById('title-play-btn');
       if (!btn || !window.ArgonLevels) return;
@@ -1490,7 +1639,7 @@
       const idx = this.getResumeLevelIndex();
       const target = allLvls[idx];
       if (cleared > 0 && target) {
-        btn.textContent = `▶ Continue (${target.code})`;
+        btn.textContent = `▶ Continue · ${target.code}`;
       } else {
         btn.textContent = window.ArgonI18n ? window.ArgonI18n.t('▶ Play Now') : '▶ Play Now';
       }
@@ -1815,7 +1964,11 @@
         window.ArgonI18n.applyToDOM();
         window.ArgonI18n.onChange(() => {
           this.setRenderMode(this.renderMode, false);
+          this.updateTitlePlayButton();
+          const titleLangBtn = document.getElementById('title-lang-btn');
+          if (titleLangBtn) titleLangBtn.textContent = window.ArgonI18n.isAr() ? 'EN' : 'عربي';
           if (window.ArgonTutorial && window.ArgonTutorial.active) window.ArgonTutorial.render();
+          if (window.ArgonCodex && window.ArgonCodex.activeEntry) this.renderDiscoveryCard();
           this.updateHUD(true);
         });
       }
@@ -2050,7 +2203,7 @@
       if (perkBanner) {
         perkBanner.textContent = '';
         const strong = document.createElement('strong');
-        strong.textContent = `🤖 ${spec.name.toUpperCase()} PERK: `;
+        strong.textContent = `${spec.name.toUpperCase()} · `;
         perkBanner.appendChild(strong);
         perkBanner.appendChild(document.createTextNode(spec.perkDesc));
       }

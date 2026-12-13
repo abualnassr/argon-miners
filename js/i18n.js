@@ -197,7 +197,17 @@
     '🔥 Endless': '🔥 لا نهائي',
     '🧬 Mastery': '🧬 المختبر',
     '🌐 P2P': '🌐 جماعي',
-    '🛠 Workshop': '🛠 الورشة'
+    '🛠 Workshop': '🛠 الورشة',
+    'Campaigns & Strata': 'الحملات والقطاعات',
+    'Daily Deep-Core': 'التحدي اليومي',
+    'Endless Descent': 'النزول اللانهائي',
+    'Global Leaderboard': 'لوحة الصدارة العالمية',
+    'Rig Mastery Lab': 'مختبر تطوير الحفارات',
+    'Multiplayer (P2P)': 'اللعب الجماعي',
+    'Workshop': 'الورشة',
+    'Field Guide': 'دليل الوحوش والأدوات',
+    'Boot Camp': 'المعسكر التدريبي',
+    'Field Guide & Hazard Intel': 'دليل الميدان والوحوش والأدوات'
   };
 
   const STR_EN = {

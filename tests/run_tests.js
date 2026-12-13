@@ -15,6 +15,7 @@ require(path.join(__dirname, '..', 'js', 'levels.js'));
 require(path.join(__dirname, '..', 'js', 'mastery.js'));
 require(path.join(__dirname, '..', 'js', 'ghost.js'));
 require(path.join(__dirname, '..', 'js', 'leaderboard.js'));
+require(path.join(__dirname, '..', 'js', 'codex.js'));
 require(path.join(__dirname, '..', 'js', 'engine.js'));
 require(path.join(__dirname, '..', 'js', 'mobile-controls.js'));
 
@@ -1407,6 +1408,37 @@ test('Audit Fix: Vulcan Nova detonates Nitro safely, Aero Blink triggers Cryo, R
   const sl = e3.checkSoftlock();
   assert.strictEqual(sl.softlocked, false, 'Single Tesla Sentry (4 gems) must satisfy gemsRequired=4');
   assert.strictEqual(sl.remaining, 4);
+});
+
+test('V2.6 Contextual Field Codex: detects new monsters/props, prioritizes monsters, and persists seen state', () => {
+  const codex = global.window.ArgonCodex;
+  codex.resetSeen();
+  const engine = new EngineClass();
+  engine.loadLevel({
+    id: 977,
+    name: 'Test Codex',
+    gemsRequired: 1,
+    lavaSpeed: 2.0,
+    grid: [
+      '########',
+      '#M.O.W*#',
+      '#..L..X#',
+      '########'
+    ]
+  });
+  const present = codex.getPresentIds(engine);
+  assert.ok(present.includes('BOULDER') && present.includes('WISP') && present.includes('LAVA'));
+
+  const queued = codex.queueNewForEngine(engine);
+  assert.strictEqual(queued.length, 3);
+  assert.strictEqual(codex.activeEntry.id, 'WISP', 'Monster discovery card should appear first');
+  assert.strictEqual(codex.advance().id, 'LAVA', 'Hazard discovery card should appear second');
+  assert.strictEqual(codex.advance().id, 'BOULDER', 'Prop discovery card should appear third');
+  assert.strictEqual(codex.advance(), null);
+
+  // Second encounter on the same level should NOT re-show already-seen tips
+  const repeat = codex.queueNewForEngine(engine);
+  assert.strictEqual(repeat.length, 0);
 });
 
 const asyncChecks = (async () => {

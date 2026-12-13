@@ -116,6 +116,7 @@
       this._lastCssH = 0;
       this._lastDpr = 0;
       this.peekMode = false;
+      this.shakeScale = 0.65; // Calm, subtle default shake (0 = Off, 0.65 = Subtle, 1.1 = Full)
       this._camOx = 0;
       this._camOy = 0;
       this._camScale = 1;
@@ -369,10 +370,11 @@
       }
 
       if (!isEditor) {
-        let sx = (engine.recoilX || 0) * ts;
-        let sy = (engine.recoilY || 0) * ts;
-        if (engine.screenShake > 0) {
-          const mag = engine.screenShake * ts * 0.28;
+        const shakeScale = this.shakeScale !== undefined ? this.shakeScale : 0.65;
+        let sx = (engine.recoilX || 0) * ts * shakeScale;
+        let sy = (engine.recoilY || 0) * ts * shakeScale;
+        if (engine.screenShake > 0 && shakeScale > 0) {
+          const mag = engine.screenShake * ts * 0.11 * shakeScale;
           sx += (Math.random() - 0.5) * 2 * mag;
           sy += (Math.random() - 0.5) * 2 * mag;
         }
@@ -2115,6 +2117,15 @@
             break;
           case 'CRYO':
             this.drawCryoOrb(ctx, 0, 0, ts);
+            break;
+          case 'CRACKED':
+            this.drawCrackedTile(ctx, 0, 0, ts);
+            break;
+          case 'CHARGE':
+            this.drawChargePickup(ctx, 0, 0, ts);
+            break;
+          case 'SWITCH':
+            this.drawSwitchTile(ctx, 0, 0, ts, true);
             break;
           case 'BOUNCE':
             this.drawBouncePadTile(ctx, 0, 0, ts);

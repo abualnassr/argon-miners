@@ -18,6 +18,7 @@ const JS_FILES = [
   'js/mastery.js',
   'js/ghost.js',
   'js/leaderboard.js',
+  'js/codex.js',
   'js/engine.js',
   'js/renderer.js',
   'js/postfx2d.js',

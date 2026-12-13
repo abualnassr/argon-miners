@@ -167,14 +167,20 @@ async function runQA() {
     await sleep(450);
     await shot('05b_leaderboard', 1280, 800);
 
-    // 5. Endless Descent Boss Depth 5 Arena with Magma + Post-FX Heat Shimmer!
+    // 5. Endless Descent Boss Depth 5 Arena with Magma + First-Encounter Boss Discovery Card!
     await evalJS(`
       window.game.closeAllModals();
+      if (window.ArgonCodex) window.ArgonCodex.resetSeen();
       const bossLvl = window.ArgonEndless.generateDepthLevel(5, 'QA-BOSS', ['magma']);
       window.game.startLevelObject(bossLvl, false);
     `);
     await sleep(500);
     await shot('06_endless_boss_depth5', 1280, 800);
+
+    // 5b. Live Sector Field Guide Modal ("In This Sector" + Monsters + Props)
+    await evalJS(`window.game.openFieldGuide()`);
+    await sleep(400);
+    await shot('06b_field_guide', 1280, 800);
 
     // 6. Desktop Arabic RTL + P2P Multiplayer Modal
     await evalJS(`window.ArgonI18n.setLang('ar'); window.game.openModal('p2p-overlay');`);

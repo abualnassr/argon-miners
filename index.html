@@ -102,6 +102,9 @@
         <button class="hud-btn" id="btn-leaderboard" title="Global Daily &amp; All-Time Leaderboard" aria-label="Global Daily Leaderboard">
           <span>🏆</span>
         </button>
+        <button class="hud-btn" id="btn-guide" title="Sector Field Guide &amp; Monster Tips (?)" aria-label="Field Guide">
+          <span>?</span>
+        </button>
         <button class="hud-btn" id="btn-lang" title="Switch Language: English / العربية RTL">
           <span>🌍</span><span class="btn-label" id="lang-toggle-label"> عربي</span>
         </button>
@@ -160,6 +163,21 @@
 
       <!-- Tactical EVA Voice Subtitle Chip -->
       <div id="eva-subtitle" class="eva-subtitle hidden" role="status" aria-live="polite"></div>
+
+      <!-- Contextual First-Encounter Discovery Tip Card (non-blocking, teaches new props & monsters on first sight) -->
+      <aside id="discovery-card" class="discovery-card hidden" role="status" aria-live="polite">
+        <canvas class="legend-canvas-icon discovery-icon" id="discovery-icon-canvas" width="52" height="52" data-preview="BOULDER"></canvas>
+        <div class="discovery-body">
+          <div class="discovery-meta-row">
+            <span class="discovery-tag" id="discovery-tag">NEW PROP</span>
+            <span class="discovery-count" id="discovery-count"></span>
+          </div>
+          <div class="discovery-title" id="discovery-title">Heavy Boulder</div>
+          <div class="discovery-how" id="discovery-how">Wobbles briefly, then falls when unsupported.</div>
+          <div class="discovery-tip" id="discovery-tip">Tip: Your rig safely braces a resting boulder directly overhead.</div>
+        </div>
+        <button type="button" class="discovery-btn" id="discovery-next-btn">Got it</button>
+      </aside>
 
       <!-- Interactive 5-Step Guided Boot-Camp Coach -->
       <div id="bootcamp-coach" class="bootcamp-coach hidden" role="dialog" aria-label="Boot Camp Tutorial">
@@ -268,199 +286,104 @@
       </div>
     </footer>
 
-    <!-- ==================== OVERLAY 1: TITLE SCREEN ==================== -->
-    <div id="title-overlay" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Argon Miners Title Screen">
-      <div class="modal-card">
-        <div class="hero-header">
-          <span class="hero-eyebrow" data-i18n="ARGON MINERS 2.5 • ULTRA 2D EDITION">ARGON MINERS 2.5 • ULTRA 2D EDITION</span>
-          <h1 class="hero-title" data-i18n="ARGON MINERS">ARGON MINERS</h1>
-          <p class="hero-subtitle" data-i18n="Dig earth → Drop boulders → Grab glowing Argon → Escape alive.">
-            Dig earth &rarr; Drop boulders &rarr; Grab glowing Argon &rarr; Escape alive.
+    <!-- ==================== OVERLAY 1: STUDIO TITLE SCREEN ==================== -->
+    <div id="title-overlay" class="overlay-screen title-screen" role="dialog" aria-modal="true" aria-label="Argon Miners Title Screen">
+      <div class="title-top-utils">
+        <button type="button" class="title-util-btn" id="title-track-btn" title="Switch Soundtrack">♪ Crystal Caverns</button>
+        <button type="button" class="title-util-btn" id="title-lang-btn" title="Switch Language">عربي</button>
+      </div>
+
+      <div class="title-rail">
+        <header class="title-lockup">
+          <h1 class="title-wordmark" data-i18n="ARGON MINERS">ARGON MINERS</h1>
+          <div class="title-rule" aria-hidden="true"></div>
+          <p class="title-tagline" data-i18n="Dig earth → Drop boulders → Grab glowing Argon → Escape alive.">
+            Excavate the deep core. Trigger cascades. Escape alive.
           </p>
+        </header>
+
+        <div class="title-primary-wrap">
+          <button type="button" class="title-play-cta" id="title-play-btn" data-i18n="▶ Play Now">▶ Play Now</button>
         </div>
 
-        <!-- Primary Hero Launchpad (Clean FTUE First-60-Seconds Focus) -->
-        <div class="hero-primary-cta">
-          <button class="btn-primary hero-play-big" id="title-play-btn" data-i18n="▶ Play Now">▶ Play Now</button>
-          <button class="btn-secondary hero-daily-btn" id="title-daily-btn" data-i18n="📅 Daily Run">📅 Daily Run</button>
-          <button class="btn-secondary hero-lb-btn" id="title-leaderboard-btn" data-i18n="🏆 Leaderboard">🏆 Leaderboard</button>
+        <nav class="title-menu-nav" aria-label="Game Modes">
+          <button type="button" class="title-menu-item" id="title-levels-btn">
+            <span class="title-menu-label" data-i18n="Campaigns &amp; Strata">Campaigns &amp; Strata</span>
+            <span class="title-menu-meta">84 Levels</span>
+          </button>
+          <button type="button" class="title-menu-item" id="title-daily-btn">
+            <span class="title-menu-label" data-i18n="Daily Deep-Core">Daily Deep-Core</span>
+            <span class="title-menu-meta accent">Today's Seed</span>
+          </button>
+          <button type="button" class="title-menu-item" id="title-endless-btn">
+            <span class="title-menu-label" data-i18n="Endless Descent">Endless Descent</span>
+            <span class="title-menu-meta">Bosses &amp; Mutators</span>
+          </button>
+          <button type="button" class="title-menu-item" id="title-leaderboard-btn">
+            <span class="title-menu-label" data-i18n="Global Leaderboard">Global Leaderboard</span>
+            <span class="title-menu-meta">Rankings</span>
+          </button>
+          <button type="button" class="title-menu-item" id="title-mastery-btn">
+            <span class="title-menu-label" data-i18n="Rig Mastery Lab">Rig Mastery Lab</span>
+            <span class="title-menu-meta">Mk.II Upgrades</span>
+          </button>
+        </nav>
+
+        <div class="title-secondary-links">
+          <button type="button" class="title-text-link" id="title-p2p-btn" data-i18n="Multiplayer (P2P)">Multiplayer (P2P)</button>
+          <span class="title-dot" aria-hidden="true">·</span>
+          <button type="button" class="title-text-link" id="title-editor-btn" data-i18n="Workshop">Workshop</button>
+          <span class="title-dot" aria-hidden="true">·</span>
+          <button type="button" class="title-text-link" id="title-guide-btn" data-i18n="Field Guide">Field Guide</button>
+          <span class="title-dot" aria-hidden="true">·</span>
+          <button type="button" class="title-text-link" id="title-bootcamp-btn" data-i18n="Boot Camp">Boot Camp</button>
+          <button type="button" class="title-text-link title-install-link hidden" id="title-install-btn">Install App</button>
         </div>
 
-        <!-- Compact Secondary Modes Strip -->
-        <div class="cta-secondary-strip">
-          <button class="hud-btn" id="title-levels-btn" data-i18n="☰ Campaigns (84)">☰ Campaigns (84)</button>
-          <button class="hud-btn" id="title-endless-btn" style="border-color:rgba(255,171,0,0.45); color:#ffd54f;" data-i18n="🔥 Endless">🔥 Endless</button>
-          <button class="hud-btn" id="title-mastery-btn" style="border-color:rgba(234,128,252,0.45); color:#ea80fc;" data-i18n="🧬 Mastery">🧬 Mastery</button>
-          <button class="hud-btn" id="title-p2p-btn" data-i18n="🌐 P2P">🌐 P2P</button>
-          <button class="hud-btn" id="title-bootcamp-btn" data-i18n="🎓 Boot Camp">🎓 Boot Camp</button>
-          <button class="hud-btn" id="title-editor-btn" data-i18n="🛠 Workshop">🛠 Workshop</button>
-          <button class="hud-btn hidden" id="title-install-btn" style="border-color:rgba(0,229,255,0.6); color:#00e5ff;">📲 Install</button>
-        </div>
-
-        <!-- 4-Character Robotic Miner & Special Perk Selector -->
-        <div class="robot-selector-section">
-          <div class="robot-selector-row robot-selector-4col">
-            <button class="robot-card active" data-robot="robot1">
-              <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT1"></canvas>
-              <div class="robot-card-info">
-                <div class="robot-card-title">1. RUSTY</div>
-                <div class="robot-card-sub">Fast Push + Brace</div>
-              </div>
+        <!-- Minimal Active Rig Dock (Zero nested card clutter) -->
+        <section class="title-rig-dock" aria-label="Select Robotic Miner">
+          <div class="title-rig-avatars">
+            <button type="button" class="robot-card title-rig-tile active" data-robot="robot1" aria-label="Select Rusty">
+              <canvas class="legend-canvas-icon" width="44" height="44" data-preview="ROBOT1"></canvas>
             </button>
-            <button class="robot-card" data-robot="robot2">
-              <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT2"></canvas>
-              <div class="robot-card-info">
-                <div class="robot-card-title">2. SPARKY</div>
-                <div class="robot-card-sub">Fast Dig + Drill Walls</div>
-              </div>
+            <button type="button" class="robot-card title-rig-tile" data-robot="robot2" aria-label="Select Sparky">
+              <canvas class="legend-canvas-icon" width="44" height="44" data-preview="ROBOT2"></canvas>
             </button>
-            <button class="robot-card" data-robot="robot3">
-              <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT3"></canvas>
-              <div class="robot-card-info">
-                <div class="robot-card-title">3. VULCAN</div>
-                <div class="robot-card-sub">1 Shield + 1 Charge</div>
-              </div>
+            <button type="button" class="robot-card title-rig-tile" data-robot="robot3" aria-label="Select Vulcan">
+              <canvas class="legend-canvas-icon" width="44" height="44" data-preview="ROBOT3"></canvas>
             </button>
-            <button class="robot-card" data-robot="robot4">
-              <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT4"></canvas>
-              <div class="robot-card-info">
-                <div class="robot-card-title">4. AERO</div>
-                <div class="robot-card-sub">+20% Speed + Tractor</div>
-              </div>
+            <button type="button" class="robot-card title-rig-tile" data-robot="robot4" aria-label="Select Aero">
+              <canvas class="legend-canvas-icon" width="44" height="44" data-preview="ROBOT4"></canvas>
             </button>
           </div>
-          <div class="robot-perk-banner" id="robot-perk-banner">
-            <strong>🤖 RUSTY PERK:</strong> Power Clamps push boulders at full walking speed. Hard-Hat Brace delays overhead boulder drops (0.45s vs 0.26s).
+          <div class="title-rig-caption" id="robot-perk-banner">
+            <strong>RUSTY</strong> · Power Clamps push boulders at full speed &amp; extended overhead brace.
           </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== OVERLAY 1B: LIVE SECTOR FIELD GUIDE & CODEX ==================== -->
+    <div id="guide-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Subterranean Field Guide">
+      <div class="modal-card" style="max-width:780px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:10px;">
+          <div>
+            <h2 style="font-size:1.35rem; font-weight:900; color:#fff; margin:0;" data-i18n="Field Guide &amp; Hazard Intel">Field Guide &amp; Hazard Intel</h2>
+            <p style="font-size:0.78rem; color:var(--text-muted); margin:4px 0 0 0;">Controls: <strong>WASD / Arrows</strong> Move · <strong>Shift + Dir</strong> Snap-Drill · <strong>F</strong> Super · <strong>Z</strong> Rewind · <strong>Space</strong> Charge</p>
+          </div>
+          <button type="button" class="btn-secondary" id="guide-close-btn" style="padding:6px 12px; font-size:0.8rem; white-space:nowrap;">✕ Close</button>
         </div>
-
-        <!-- Collapsible Drawers keep the Title Screen focused & uncluttered for first-time players -->
-        <div class="title-drawers-row">
-          <details class="title-drawer">
-            <summary>🎵 Soundtrack (4 Synth Tracks)</summary>
-            <div style="display:flex; align-items:center; justify-content:center; gap:8px; padding-top:10px; flex-wrap:wrap;">
-              <button class="hud-btn track-select-pill accent" data-track="0">1. Crystal Caverns</button>
-              <button class="hud-btn track-select-pill" data-track="1">2. Magma Pulse</button>
-              <button class="hud-btn track-select-pill" data-track="2">3. Argon Chiptune</button>
-              <button class="hud-btn track-select-pill" data-track="3">4. Deep Core Chill</button>
-            </div>
-          </details>
-
-          <details class="title-drawer">
-            <summary>📖 Field Guide &amp; Subterranean Hazards (15 Tiles)</summary>
-            <div style="padding-top:10px;">
-              <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:10px; text-align:center;">
-                Desktop: <strong>WASD / Arrows</strong> Move, <strong>Shift+Dir</strong> Snap-Drill, <strong>Space</strong> Charge, <strong>R</strong> Retry &nbsp;|&nbsp; Mobile: <strong>Drag Anywhere or D-Pad</strong>
-              </div>
-              <div class="legend-grid" id="title-legend-grid">
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="MINER"></canvas>
-              <div class="legend-text">
-                <h4>Hover-Rig &amp; Support</h4>
-                <p>Holds up resting boulders directly above you. Step away and they wobble, then fall!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="BOULDER"></canvas>
-              <div class="legend-text">
-                <h4>Heavy Boulders</h4>
-                <p>Wobble before falling. Roll off other boulders &amp; gems. Push sideways to build bridges or shutters.</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="GEM"></canvas>
-              <div class="legend-text">
-                <h4>Argon Gems &amp; Exit</h4>
-                <p>Collect enough gems to unseal the blast doors, then reach the extraction beacon alive.</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="LAVA"></canvas>
-              <div class="legend-text">
-                <h4>Spreading Magma</h4>
-                <p>Creeps into every open tunnel. Only earth, rock, and boulders hold it back—dig out or dam it in!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="LASER"></canvas>
-              <div class="legend-text">
-                <h4>Laser Emitters</h4>
-                <p>Fires lethal ruby beams across open space. Leave dirt or push a boulder in front as a shutter.</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="WISP"></canvas>
-              <div class="legend-text">
-                <h4>Plasma Wisps</h4>
-                <p>Patrol by hugging walls. Fatal to touch—drop a boulder on one to burst it into a 3×3 ring of gems!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="HUNTER"></canvas>
-              <div class="legend-text">
-                <h4>Stalker Hunters</h4>
-                <p>Actively track you through open tunnels. Lure them under a hanging boulder or into a laser beam!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="NITRO"></canvas>
-              <div class="legend-text">
-                <h4>Volatile Nitro &amp; Gates</h4>
-                <p>Explodes in a 3×3 blast when dropped or struck, shattering cracked walls. Boulders activate switch plates!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="WARP"></canvas>
-              <div class="legend-text">
-                <h4>Quantum Warp Pads (C2)</h4>
-                <p>Step onto a Warp Pad—or push/drop a boulder or Nitro barrel onto one—to teleport across solid rock!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="CRYO"></canvas>
-              <div class="legend-text">
-                <h4>Cryo-Stasis Cores (C3)</h4>
-                <p>Petrifies nearby molten magma into diggable earth (7×7), halts lava flow, and freezes enemies!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="BOUNCE"></canvas>
-              <div class="legend-text">
-                <h4>Bounce Pads &amp; Creepers (C4)</h4>
-                <p>Mushroom Pads ricochet falling boulders up to 3 tiles sideways! Crush Spore Creepers for 3 Gems + a Pad!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="PRISM"></canvas>
-              <div class="legend-text">
-                <h4>Prism Mirrors &amp; Teslas (C5)</h4>
-                <p>Push or Shift+Dir rotate 45° Prisms to bend Lasers 90° and overload boulder-proof Tesla Sentries!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="GEYSER"></canvas>
-              <div class="legend-text">
-                <h4>Hydro-Geysers &amp; Anglers (C6)</h4>
-                <p>Geyser Vents float boulders &amp; Nitro 4 tiles upward! Crush earth-burrowing Mecha-Anglers for 5 Gems!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="PHASE"></canvas>
-              <div class="legend-text">
-                <h4>Phase Blocks &amp; Wraiths (C7)</h4>
-                <p>Phase Blocks toggle solid/open every 3.2s! Crush wall-blinking Void Wraiths for a 9-Gem burst!</p>
-              </div>
-            </div>
-            <div class="legend-item">
-              <canvas class="legend-canvas-icon" width="48" height="48" data-preview="BOSS"></canvas>
-              <div class="legend-text">
-                <h4>Emperor Bosses (C3/C5/C6/C7)</h4>
-                <p>Multi-HP Dreadnought Bosses in Campaign Finales (up to 5 HP in 7-12). Crush or blast for massive Gems!</p>
-              </div>
-            </div>
-          </div>
-            </div>
-          </details>
+        <div id="guide-current-sector" class="guide-section hidden">
+          <h3 class="guide-section-title">In This Sector</h3>
+          <div class="codex-grid" id="guide-sector-grid"></div>
+        </div>
+        <div class="guide-section">
+          <h3 class="guide-section-title">Monsters</h3>
+          <div class="codex-grid" id="guide-monsters-grid"></div>
+        </div>
+        <div class="guide-section">
+          <h3 class="guide-section-title">Props &amp; Hazards</h3>
+          <div class="codex-grid" id="guide-props-grid"></div>
         </div>
       </div>
     </div>
@@ -565,6 +488,18 @@
             <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="2D WebGL HDR glow, magma shimmer & blast warp (pure 2D)">2D WebGL HDR glow, magma shimmer &amp; blast warp (pure 2D)</div>
           </div>
           <input type="checkbox" id="setting-postfx-toggle" checked style="width:18px; height:18px; accent-color:var(--argon-cyan); cursor:pointer;" />
+        </div>
+
+        <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <div style="font-size:0.85rem; font-weight:700;">Camera Shake</div>
+            <div style="font-size:0.72rem; color:var(--text-muted);">Tune explosion &amp; boulder impact shake intensity</div>
+          </div>
+          <select id="setting-shake-select" class="editor-input" style="padding:5px 8px; font-size:0.78rem; cursor:pointer;">
+            <option value="subtle">Subtle (Default)</option>
+            <option value="off">Off</option>
+            <option value="full">Full</option>
+          </select>
         </div>
 
         <div class="settings-group" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
@@ -801,6 +736,7 @@
   <script src="js/mastery.js"></script>
   <script src="js/ghost.js"></script>
   <script src="js/leaderboard.js"></script>
+  <script src="js/codex.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/postfx2d.js"></script>

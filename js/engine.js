@@ -791,7 +791,7 @@
         this.miner.isDrilling = 0.18;
         this.miner.drillTargetX = nx;
         this.miner.drillTargetY = ny;
-        this.screenShake = Math.max(this.screenShake, 0.22);
+        this.screenShake = Math.max(this.screenShake, 0.12);
         this.spawnDirtParticles(nx, ny, dir.dx, dir.dy);
         this.spawnSparkleParticles(nx, ny, '#ffab00', 12);
         this.addFloatingText(nx, ny, 'BREACHED!', '#00e676');
@@ -828,8 +828,8 @@
         this.miner.drillTargetY = ny;
         this.miner.squashX = dir.dx !== 0 ? 1.2 : 0.86;
         this.miner.squashY = dir.dy !== 0 ? 1.2 : 0.86;
-        this.recoilX += dir.dx * 0.08;
-        this.recoilY += dir.dy * 0.08;
+        this.recoilX += dir.dx * 0.018;
+        this.recoilY += dir.dy * 0.018;
         this.spawnDirtParticles(nx, ny, dir.dx, dir.dy);
         if (window.ArgonAudio) window.ArgonAudio.playDig(this.campaignBiome);
         if (this.onMinerAction) this.onMinerAction('dig');
@@ -1080,7 +1080,7 @@
       this.hasPlayerActed = true;
       this.miner.superCharges--;
       const dir = this.miner.dir || DIRS.RIGHT;
-      this.screenShake = Math.max(this.screenShake, 0.42);
+      this.screenShake = Math.max(this.screenShake, 0.24);
       this.screenFlash = 0.38;
       this.playAbilityChime();
 
@@ -1495,7 +1495,7 @@
       this.updateLasers(0, true);
       this.syncAudioExitMode();
 
-      this.screenShake = 0.35;
+      this.screenShake = 0.2;
       this.screenFlash = 0.45;
       this.shockwaves.push({
         x: this.miner.x + 0.5,
@@ -1543,7 +1543,7 @@
         this.exitOpen = true;
         this.syncAudioExitMode();
         this.triggerHitStop(0.05);
-        this.screenShake = Math.max(this.screenShake, 0.38);
+        this.screenShake = Math.max(this.screenShake, 0.22);
         this.screenFlash = 0.48;
         if (window.ArgonAudio) window.ArgonAudio.playExitUnlock();
         // Find exit to spawn unlock shockwave
@@ -1565,7 +1565,7 @@
       const clampedDt = Math.max(0, Math.min(dt, 0.05));
 
       if (this.screenShake > 0) {
-        this.screenShake = Math.max(0, this.screenShake - clampedDt * 2.2);
+        this.screenShake = Math.max(0, this.screenShake - clampedDt * 3.8);
       }
       if (this.screenFlash > 0) {
         this.screenFlash = Math.max(0, this.screenFlash - clampedDt * 1.8);
@@ -1876,7 +1876,7 @@
                   }
                 } else {
                   ent.y = belowY;
-                  this.screenShake = 0.5;
+                  this.screenShake = 0.32;
                   this.killMiner('Crushed by a falling boulder!');
                 }
               }
@@ -1893,7 +1893,7 @@
                   return;
                 }
                 ent.dead = true;
-                this.screenShake = Math.max(this.screenShake, 0.3);
+                this.screenShake = Math.max(this.screenShake, 0.16);
                 this.shockwaves.push({
                   x: belowX + 0.5,
                   y: belowY + 0.5,
@@ -2062,7 +2062,7 @@
 
         if (ent.type === ENT_TYPE.BOULDER || ent.type === ENT_TYPE.PRISM) {
           this._frameLandedCount = (this._frameLandedCount || 0) + 1;
-          this.screenShake = Math.max(this.screenShake, Math.min(0.28, 0.08 * impactDist));
+          this.screenShake = Math.max(this.screenShake, Math.min(0.14, 0.045 * impactDist));
           this.spawnDustParticles(ent.x, ent.y + 0.45, 7);
           if (window.ArgonAudio) window.ArgonAudio.playBoulderThud(Math.min(1.5, 0.7 + impactDist * 0.25));
         }
@@ -2181,7 +2181,7 @@
       const cx = wispEnt.x;
       const cy = wispEnt.y;
 
-      this.screenShake = Math.max(this.screenShake, 0.42);
+      this.screenShake = Math.max(this.screenShake, 0.24);
       this.screenFlash = 0.35;
       this.shockwaves.push({ x: cx + 0.5, y: cy + 0.5, r: 0.2, maxR: 3.2, alpha: 1, color: '#d500f9' });
       if (!suppressText) {
@@ -2509,7 +2509,7 @@
       const tx = teslaEnt.x;
       const ty = teslaEnt.y;
 
-      this.screenShake = Math.max(this.screenShake, 0.42);
+      this.screenShake = Math.max(this.screenShake, 0.24);
       this.spawnSparkleParticles(tx, ty, '#ffea00', 24);
       this.shockwaves.push({ x: tx + 0.5, y: ty + 0.5, r: 0.2, maxR: 2.8, alpha: 1, color: '#ffea00' });
       this.addFloatingText(tx, ty, '⚡ TESLA SENTRY OVERLOADED! +4 GEMS!', '#ffea00');
@@ -2644,7 +2644,7 @@
       const ax = anglerEnt.x;
       const ay = anglerEnt.y;
 
-      this.screenShake = Math.max(this.screenShake, 0.42);
+      this.screenShake = Math.max(this.screenShake, 0.24);
       this.spawnSparkleParticles(ax, ay, '#00e5ff', 24);
       this.shockwaves.push({ x: ax + 0.5, y: ay + 0.5, r: 0.2, maxR: 2.9, alpha: 1, color: '#00e5ff' });
       this.addFloatingText(ax, ay, '🐟 ABYSSAL ANGLER CRUSHED! +5 GEMS!', '#00e5ff');
@@ -2766,7 +2766,7 @@
         ent.x = nextStep.x;
         ent.y = nextStep.y;
         ent.alerted = nextStep.connected;
-        this.screenShake = Math.max(this.screenShake, 0.06);
+        this.screenShake = Math.max(this.screenShake, 0.0);
 
         if (ent.x === this.miner.x && ent.y === this.miner.y) {
           if (!this.tryUseThermalShield('BOSS', ent.x, ent.y)) {
@@ -2783,7 +2783,7 @@
       }
 
       bossEnt.hp = Math.max(0, (bossEnt.hp || 3) - 1);
-      this.screenShake = Math.max(this.screenShake, 0.55);
+      this.screenShake = Math.max(this.screenShake, 0.32);
       this.screenFlash = 0.48;
       this.shockwaves.push({
         x: bossEnt.x + 0.5,
@@ -2828,7 +2828,7 @@
 
     // ==================== 3x3 NITRO / SEISMIC EXPLOSIONS ====================
     detonateAt(cx, cy) {
-      this.screenShake = 0.55;
+      this.screenShake = 0.32;
       this.screenFlash = 0.5;
       this.shockwaves.push({ x: cx + 0.5, y: cy + 0.5, r: 0.2, maxR: 3.4, alpha: 1, color: '#ffab00' });
       if (window.ArgonAudio) window.ArgonAudio.playExplosion();
@@ -3168,7 +3168,7 @@
         if (hazardType === 'LAVA' && this.inBounds(hx, hy) && this.terrain[hy][hx] === TILE.LAVA) {
           this.setTerrainTile(hx, hy, TILE.EMPTY);
         }
-        this.screenShake = Math.max(this.screenShake, 0.35);
+        this.screenShake = Math.max(this.screenShake, 0.2);
         this.screenFlash = 0.4;
         this.spawnSparkleParticles(this.miner.x, this.miner.y, '#ffab00', 22);
         this.shockwaves.push({
@@ -3191,7 +3191,7 @@
       if (!this.miner.alive || this.miner.won) return;
       this.miner.alive = false;
       this.deathReason = reason || 'Your mining rig was destroyed.';
-      this.screenShake = 0.6;
+      this.screenShake = 0.35;
       this.screenFlash = 0.5;
       this.spawnSparkleParticles(this.miner.x, this.miner.y, '#ff2a54', 28);
       this.shockwaves.push({
