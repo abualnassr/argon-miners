@@ -1,7 +1,7 @@
 {
   "name": "argon-miners",
-  "version": "2.0.0",
-  "description": "Argon Miners 2.0 — 2.5D WebGL PBR Diorama Excavation Game with Custom GLSL, WebRTC P2P & EN/AR RTL",
+  "version": "2.5.0",
+  "description": "Argon Miners 2.5 — Ultra 2D Excavation Game with 2D WebGL Post-FX, Endless Descent 2.0, GitHub-Native Global Daily Leaderboard, WebRTC P2P & EN/AR RTL",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

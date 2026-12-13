@@ -7,6 +7,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#070a12" />
+  <meta name="description" content="Pure 2D grid-physics puzzle-action excavation game — 84 levels across 7 subterranean biomes, Endless Descent Roguelite + Global Daily Leaderboard, Speedrun Ghosts, WebRTC P2P Multiplayer &amp; EN/Arabic RTL." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Argon Miners" />
+  <meta property="og:title" content="ARGON MINERS — Ultra 2D Deep Core Excavation" />
+  <meta property="og:description" content="Dig earth, drop boulders, chain glowing Argon combos, battle Core Bosses, and climb the Global Daily Leaderboard. Play instantly in desktop or mobile browser." />
+  <meta property="og:url" content="https://abualnassr.github.io/argon-miners/" />
+  <meta property="og:image" content="https://abualnassr.github.io/argon-miners/assets/screenshots/gameplay-2d.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="800" />
+  <meta property="og:image:alt" content="Argon Miners Ultra 2D gameplay showing glowing cyan crystals, rock caverns, and hover-rig headlamp lighting" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ARGON MINERS — Ultra 2D Deep Core Excavation" />
+  <meta name="twitter:description" content="84 subterranean puzzle-action strata, Endless Descent Bosses, Speedrun Ghosts &amp; Global Daily Leaderboard. Free in browser." />
+  <meta name="twitter:image" content="https://abualnassr.github.io/argon-miners/assets/screenshots/gameplay-2d.png" />
   <link rel="icon" type="image/png" href="assets/sprites/gem.png" />
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <link rel="manifest" href="manifest.json" />
@@ -84,6 +98,9 @@
         </button>
         <button class="hud-btn accent" id="btn-p2p" title="Serverless WebRTC P2P Multiplayer (Co-op / 1v1 Race)">
           <span>🌐</span><span class="btn-label" data-i18n=" P2P"> P2P</span>
+        </button>
+        <button class="hud-btn" id="btn-leaderboard" title="Global Daily &amp; All-Time Leaderboard" aria-label="Global Daily Leaderboard">
+          <span>🏆</span>
         </button>
         <button class="hud-btn" id="btn-lang" title="Switch Language: English / العربية RTL">
           <span>🌍</span><span class="btn-label" id="lang-toggle-label"> عربي</span>
@@ -165,6 +182,7 @@
         <div class="banner-actions">
           <button class="btn-primary" id="banner-primary-btn">Retry [R / Space]</button>
           <button class="btn-secondary hidden" id="banner-rewind-btn" style="border-color:#00e5ff; color:#00e5ff;">⏪ Rewind 3s [Z]</button>
+          <button class="btn-secondary hidden" id="banner-leaderboard-btn" style="border-color:#69f0ae; color:#69f0ae;">🏆 Submit Score</button>
           <button class="btn-secondary hidden" id="banner-share-btn" style="border-color:#ffea00; color:#ffea00;">👻 Share Ghost</button>
           <button class="btn-secondary" id="banner-secondary-btn">Level Select</button>
         </div>
@@ -254,54 +272,60 @@
     <div id="title-overlay" class="overlay-screen" role="dialog" aria-modal="true" aria-label="Argon Miners Title Screen">
       <div class="modal-card">
         <div class="hero-header">
-          <span class="hero-eyebrow" data-i18n="ARGON MINERS 2.0 • ULTRA 2D EDITION">ARGON MINERS 2.0 • ULTRA 2D EDITION</span>
+          <span class="hero-eyebrow" data-i18n="ARGON MINERS 2.5 • ULTRA 2D EDITION">ARGON MINERS 2.5 • ULTRA 2D EDITION</span>
           <h1 class="hero-title" data-i18n="ARGON MINERS">ARGON MINERS</h1>
-          <p class="hero-subtitle" data-i18n="Read the terrain → Dig the earth → Disturb the weight above you → Grab the glowing Argon crystals → Escape what you set off.">
-            Read the terrain &rarr; Dig the earth &rarr; Disturb the weight above you &rarr; Grab the glowing Argon crystals &rarr; Escape what you set off.
+          <p class="hero-subtitle" data-i18n="Dig earth → Drop boulders → Grab glowing Argon → Escape alive.">
+            Dig earth &rarr; Drop boulders &rarr; Grab glowing Argon &rarr; Escape alive.
           </p>
         </div>
 
-        <div class="cta-row">
-          <button class="btn-primary" id="title-play-btn" data-i18n="▶ Launch Expedition">▶ Launch Expedition</button>
-          <button class="btn-secondary" id="title-endless-btn" style="border-color:rgba(255,171,0,0.6); color:#ffd54f;" data-i18n="🔥 Endless Descent">🔥 Endless Descent</button>
-          <button class="btn-secondary" id="title-daily-btn" style="border-color:rgba(0,230,118,0.55); color:#69f0ae;" data-i18n="📅 Daily Run">📅 Daily Run</button>
-          <button class="btn-secondary" id="title-levels-btn" data-i18n="☰ Campaigns & Levels (7 Campaigns)">☰ Campaigns &amp; Levels (7 Campaigns)</button>
-          <button class="btn-secondary" id="title-mastery-btn" style="border-color:rgba(234,128,252,0.55); color:#ea80fc;" data-i18n="🧬 Mastery Lab">🧬 Mastery Lab</button>
-          <button class="btn-secondary" id="title-p2p-btn" data-i18n="🌐 Multiplayer (P2P)">🌐 Multiplayer (P2P)</button>
-          <button class="btn-secondary" id="title-bootcamp-btn" data-i18n="🎓 Boot Camp">🎓 Boot Camp</button>
-          <button class="btn-secondary" id="title-editor-btn" data-i18n="🛠 Level Workshop">🛠 Level Workshop</button>
-          <button class="btn-secondary hidden" id="title-install-btn" style="border-color:rgba(0,229,255,0.6); color:#00e5ff;">📲 Install App</button>
+        <!-- Primary Hero Launchpad (Clean FTUE First-60-Seconds Focus) -->
+        <div class="hero-primary-cta">
+          <button class="btn-primary hero-play-big" id="title-play-btn" data-i18n="▶ Play Now">▶ Play Now</button>
+          <button class="btn-secondary hero-daily-btn" id="title-daily-btn" data-i18n="📅 Daily Run">📅 Daily Run</button>
+          <button class="btn-secondary hero-lb-btn" id="title-leaderboard-btn" data-i18n="🏆 Leaderboard">🏆 Leaderboard</button>
+        </div>
+
+        <!-- Compact Secondary Modes Strip -->
+        <div class="cta-secondary-strip">
+          <button class="hud-btn" id="title-levels-btn" data-i18n="☰ Campaigns (84)">☰ Campaigns (84)</button>
+          <button class="hud-btn" id="title-endless-btn" style="border-color:rgba(255,171,0,0.45); color:#ffd54f;" data-i18n="🔥 Endless">🔥 Endless</button>
+          <button class="hud-btn" id="title-mastery-btn" style="border-color:rgba(234,128,252,0.45); color:#ea80fc;" data-i18n="🧬 Mastery">🧬 Mastery</button>
+          <button class="hud-btn" id="title-p2p-btn" data-i18n="🌐 P2P">🌐 P2P</button>
+          <button class="hud-btn" id="title-bootcamp-btn" data-i18n="🎓 Boot Camp">🎓 Boot Camp</button>
+          <button class="hud-btn" id="title-editor-btn" data-i18n="🛠 Workshop">🛠 Workshop</button>
+          <button class="hud-btn hidden" id="title-install-btn" style="border-color:rgba(0,229,255,0.6); color:#00e5ff;">📲 Install</button>
         </div>
 
         <!-- 4-Character Robotic Miner & Special Perk Selector -->
         <div class="robot-selector-section">
-          <div class="robot-selector-row">
+          <div class="robot-selector-row robot-selector-4col">
             <button class="robot-card active" data-robot="robot1">
               <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT1"></canvas>
               <div class="robot-card-info">
                 <div class="robot-card-title">1. RUSTY</div>
-                <div class="robot-card-sub">Fast Push + Long Wobble</div>
+                <div class="robot-card-sub">Fast Push + Brace</div>
               </div>
             </button>
             <button class="robot-card" data-robot="robot2">
               <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT2"></canvas>
               <div class="robot-card-info">
                 <div class="robot-card-title">2. SPARKY</div>
-                <div class="robot-card-sub">Fast Dig + Drill Cracked Walls</div>
+                <div class="robot-card-sub">Fast Dig + Drill Walls</div>
               </div>
             </button>
             <button class="robot-card" data-robot="robot3">
               <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT3"></canvas>
               <div class="robot-card-info">
                 <div class="robot-card-title">3. VULCAN</div>
-                <div class="robot-card-sub">1 Shield + 1 Bonus Charge</div>
+                <div class="robot-card-sub">1 Shield + 1 Charge</div>
               </div>
             </button>
             <button class="robot-card" data-robot="robot4">
               <canvas class="legend-canvas-icon robot-preview-canvas" width="48" height="48" data-preview="ROBOT4"></canvas>
               <div class="robot-card-info">
                 <div class="robot-card-title">4. AERO</div>
-                <div class="robot-card-sub">+20% Speed + Gem Tractor</div>
+                <div class="robot-card-sub">+20% Speed + Tractor</div>
               </div>
             </button>
           </div>
@@ -310,26 +334,25 @@
           </div>
         </div>
 
-        <!-- 4-Track Soundtrack Selector Bar -->
-        <div style="display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
-          <span style="font-size:0.74rem; font-weight:800; color:var(--argon-cyan); text-transform:uppercase; letter-spacing:0.06em;">🎵 Soundtrack:</span>
-          <button class="hud-btn track-select-pill accent" data-track="0">1. Crystal Caverns</button>
-          <button class="hud-btn track-select-pill" data-track="1">2. Magma Pulse</button>
-          <button class="hud-btn track-select-pill" data-track="2">3. Argon Chiptune</button>
-          <button class="hud-btn track-select-pill" data-track="3">4. Deep Core Chill</button>
-        </div>
+        <!-- Collapsible Drawers keep the Title Screen focused & uncluttered for first-time players -->
+        <div class="title-drawers-row">
+          <details class="title-drawer">
+            <summary>🎵 Soundtrack (4 Synth Tracks)</summary>
+            <div style="display:flex; align-items:center; justify-content:center; gap:8px; padding-top:10px; flex-wrap:wrap;">
+              <button class="hud-btn track-select-pill accent" data-track="0">1. Crystal Caverns</button>
+              <button class="hud-btn track-select-pill" data-track="1">2. Magma Pulse</button>
+              <button class="hud-btn track-select-pill" data-track="2">3. Argon Chiptune</button>
+              <button class="hud-btn track-select-pill" data-track="3">4. Deep Core Chill</button>
+            </div>
+          </details>
 
-        <div style="border-top:1px solid var(--border-subtle); padding-top:14px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
-            <span style="font-size:0.76rem; font-weight:800; color:var(--argon-cyan); letter-spacing:0.08em; text-transform:uppercase;">
-              Field Guide &amp; Subterranean Hazards
-            </span>
-            <span style="font-size:0.74rem; color:var(--text-muted);">
-              Desktop: <strong>WASD / Arrows</strong> to Move, <strong>Shift+Dir</strong> to Snap-Drill, <strong>Space</strong> for Charge, <strong>R</strong> Retry &nbsp;|&nbsp; Phone: <strong>Hold D-Pad or Mine</strong>
-            </span>
-          </div>
-
-          <div class="legend-grid" id="title-legend-grid">
+          <details class="title-drawer">
+            <summary>📖 Field Guide &amp; Subterranean Hazards (15 Tiles)</summary>
+            <div style="padding-top:10px;">
+              <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:10px; text-align:center;">
+                Desktop: <strong>WASD / Arrows</strong> Move, <strong>Shift+Dir</strong> Snap-Drill, <strong>Space</strong> Charge, <strong>R</strong> Retry &nbsp;|&nbsp; Mobile: <strong>Drag Anywhere or D-Pad</strong>
+              </div>
+              <div class="legend-grid" id="title-legend-grid">
             <div class="legend-item">
               <canvas class="legend-canvas-icon" width="48" height="48" data-preview="MINER"></canvas>
               <div class="legend-text">
@@ -436,6 +459,8 @@
               </div>
             </div>
           </div>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -696,6 +721,48 @@
       </div>
     </div>
 
+    <!-- ==================== OVERLAY 9: GLOBAL DAILY & ALL-TIME LEADERBOARD ==================== -->
+    <div id="leaderboard-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Global Daily Leaderboard">
+      <div class="modal-card" style="max-width:660px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div>
+            <span class="hero-eyebrow" id="lb-eyebrow" style="margin-bottom:2px;">GLOBAL DEEP-CORE RANKINGS</span>
+            <h3 style="font-size:1.3rem; font-weight:900; color:#ffd54f; margin:0;" data-i18n="🏆 GLOBAL LEADERBOARD">🏆 GLOBAL LEADERBOARD</h3>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="lb-source-badge" class="lb-source-badge">🌐 LIVE GLOBAL</span>
+            <button class="btn-secondary" id="lb-close-btn" style="padding:6px 12px; font-size:0.8rem; white-space:nowrap;">✕ Close</button>
+          </div>
+        </div>
+
+        <div class="lb-controls-bar">
+          <div class="lb-tabs">
+            <button type="button" class="hud-btn accent" id="lb-tab-daily">📅 Today's Daily</button>
+            <button type="button" class="hud-btn" id="lb-tab-alltime">👑 All-Time Endless</button>
+          </div>
+          <div class="lb-callsign-box">
+            <label for="lb-callsign-input" style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">Pilot:</label>
+            <input type="text" id="lb-callsign-input" class="editor-input" maxlength="16" placeholder="Your Callsign" style="width:128px; padding:5px 8px; font-size:0.78rem;" />
+            <button type="button" class="hud-btn" id="lb-callsign-save-btn">Save</button>
+          </div>
+        </div>
+
+        <div id="lb-my-rank-banner" class="lb-my-rank hidden"></div>
+        <div id="lb-table-wrap" class="lb-table-wrap">
+          <div class="lb-empty">Loading Deep-Core rankings...</div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; flex-wrap:wrap; gap:8px;">
+          <span id="lb-footer-note" style="font-size:0.72rem; color:var(--text-muted);">Powered 100% by GitHub Pages + Actions — share a #score= link or post your run globally!</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-secondary hidden" id="lb-share-score-btn" style="padding:7px 12px; font-size:0.76rem; border-color:#ffea00; color:#ffea00;">🔗 Share #score Link</button>
+            <button type="button" class="btn-secondary hidden" id="lb-github-submit-btn" style="padding:7px 12px; font-size:0.76rem; border-color:#69f0ae; color:#69f0ae;">🌐 Post Globally (GitHub)</button>
+            <button type="button" class="btn-primary" id="lb-play-daily-btn" style="padding:7px 14px; font-size:0.8rem;">📅 Play Today's Daily</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ACHIEVEMENTS MODAL -->
     <div id="achievements-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Expedition Achievements">
       <div class="modal-card" style="max-width:560px;">
@@ -733,6 +800,7 @@
   <script src="js/endless.js"></script>
   <script src="js/mastery.js"></script>
   <script src="js/ghost.js"></script>
+  <script src="js/leaderboard.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/postfx2d.js"></script>

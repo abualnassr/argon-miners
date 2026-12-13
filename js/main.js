@@ -11,7 +11,8 @@
     'p2p-overlay',
     'upgrade-draft-overlay',
     'endless-setup-overlay',
-    'mastery-overlay'
+    'mastery-overlay',
+    'leaderboard-overlay'
   ];
 
   function safeParseObject(raw) {
@@ -43,6 +44,7 @@
       this._audioIntensityTimer = 0;
       this._selectedMutators = new Set();
       this._deferredInstallPrompt = null;
+      this._lbMode = 'daily';
       this.kbBuffer = null; // 110ms desktop keyboard turn buffer (Celeste-style responsiveness)
       this.editor = new window.ArgonEditor(this);
 
@@ -117,6 +119,7 @@
       this.initV2Systems();
       this.syncPersistedPreferences();
       this.updateRobotCardsState();
+      this.updateTitlePlayButton();
       this.setRenderMode(this.settings.artMode || 'sprites', false);
       if (this.postfx) {
         this.postfx.setEnabled(this.settings.postFx !== false);
@@ -152,6 +155,14 @@
           }
         } else {
           this.showToast('Shared Ghost link could not be decoded.', '#ff2a54');
+        }
+      } else if (window.location.hash && window.location.hash.startsWith('#score=') && window.ArgonLeaderboard) {
+        const friendRun = window.ArgonLeaderboard.decodeScoreHash(window.location.hash);
+        if (friendRun) {
+          window.ArgonLeaderboard.upsertLocalEntry(friendRun.board, friendRun);
+          if (friendRun.board !== 'ALLTIME') window.ArgonLeaderboard.upsertLocalEntry('ALLTIME', friendRun);
+          this.openLeaderboardModal(friendRun.board === 'ALLTIME' ? 'alltime' : 'daily');
+          this.showToast(`🏆 Added ${friendRun.callsign}'s Depth ${friendRun.depth} run (${friendRun.score.toLocaleString()} pts)!`, '#69f0ae', 3600);
         }
       }
 
@@ -537,6 +548,8 @@
       document.getElementById('instant-banner').classList.add('hidden');
       const shareBtn = document.getElementById('banner-share-btn');
       if (shareBtn) shareBtn.classList.add('hidden');
+      const lbBtn = document.getElementById('banner-leaderboard-btn');
+      if (lbBtn) lbBtn.classList.add('hidden');
 
       if (window.ArgonGhost) {
         if (!fromEditorTest && !lvlObj.isEndless && !lvlObj.isCustom) {
@@ -583,6 +596,7 @@
       const subEl = document.getElementById('banner-sub');
       const priBtn = document.getElementById('banner-primary-btn');
       const rewBtn = document.getElementById('banner-rewind-btn');
+      const lbBtn = document.getElementById('banner-leaderboard-btn');
       const shareBtn = document.getElementById('banner-share-btn');
       const secBtn = document.getElementById('banner-secondary-btn');
 
@@ -639,6 +653,32 @@
           }
         }
 
+        if (lbBtn) {
+          if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active && window.ArgonLeaderboard) {
+            const finalScore = (this.endless.totalScore || 0) + (this.engine.score || 0);
+            const boardKey = this.endless.isDaily ? this.endless.seed : 'ALLTIME';
+            lbBtn.classList.remove('hidden');
+            lbBtn.textContent = '🏆 Submit to Leaderboard';
+            lbBtn.onclick = async () => {
+              lbBtn.disabled = true;
+              lbBtn.textContent = '⏳ Submitting...';
+              const res = await window.ArgonLeaderboard.submitScore({
+                boardKey,
+                score: finalScore,
+                depth: this.endless.depth || 1,
+                maxCombo: Math.max(this.endless.maxComboRun || 1, this.engine.maxCombo || 1),
+                robotId: this.engine.selectedRobot || 'robot1',
+                mutators: this.endless.activeMutators || []
+              });
+              lbBtn.disabled = false;
+              lbBtn.textContent = res && res.myRank ? `✓ Ranked #${res.myRank}!` : '🏆 View Leaderboard';
+              this.openLeaderboardModal(this.endless.isDaily ? 'daily' : 'alltime', res);
+            };
+          } else {
+            lbBtn.classList.add('hidden');
+          }
+        }
+
         if (shareBtn) {
           if (this.currentLevelObj && this.currentLevelObj.isEndless && this.endless && this.endless.active && window.ArgonGhost) {
             shareBtn.classList.remove('hidden');
@@ -678,6 +718,7 @@
         titleEl.textContent = 'STRATUM CLEARED!';
         titleEl.style.color = '#00e676';
         if (rewBtn) rewBtn.classList.add('hidden');
+        if (lbBtn) lbBtn.classList.add('hidden');
 
         const isCampaignLevel = Boolean(this.currentLevelObj && !this.currentLevelObj.isCustom && !this.editor.isTesting);
         const starRes = this.calculateEarnedStars();
@@ -705,6 +746,7 @@
         if (isCampaignLevel) {
           this.saveProgress(this.currentLevelObj.id, this.engine.elapsedTime, starRes.stars);
           this.updateRobotCardsState();
+          this.updateTitlePlayButton();
 
           if (window.ArgonGhost) {
             const gRes = window.ArgonGhost.finishRun(this.engine.elapsedTime);
@@ -996,6 +1038,7 @@
       }
 
       bindTap('btn-title', () => {
+        this.updateTitlePlayButton();
         this.openModal('title-overlay');
         this.renderer.renderLegendIcons();
       });
@@ -1263,7 +1306,8 @@
       bindTap('title-play-btn', () => {
         this.closeAllModals();
         window.ArgonAudio.startMusic();
-        this.startCampaignLevel(this.currentLevelIndex);
+        const resumeIdx = this.getResumeLevelIndex();
+        this.startCampaignLevel(resumeIdx);
       });
 
       bindTap('title-levels-btn', () => {
@@ -1428,6 +1472,171 @@
     getTotalCampaignStars() {
       const allLvls = window.ArgonLevels ? window.ArgonLevels.CAMPAIGN_LEVELS : [];
       return allLvls.reduce((sum, l) => sum + (this.levelStars[l.id] || 0), 0);
+    }
+
+    getResumeLevelIndex() {
+      const allLvls = window.ArgonLevels ? window.ArgonLevels.CAMPAIGN_LEVELS : [];
+      for (let i = 0; i < allLvls.length; i++) {
+        if (this.completedLevels[allLvls[i].id] === undefined) return i;
+      }
+      return this.currentLevelIndex || 0;
+    }
+
+    updateTitlePlayButton() {
+      const btn = document.getElementById('title-play-btn');
+      if (!btn || !window.ArgonLevels) return;
+      const allLvls = window.ArgonLevels.CAMPAIGN_LEVELS || [];
+      const cleared = Object.keys(this.completedLevels || {}).length;
+      const idx = this.getResumeLevelIndex();
+      const target = allLvls[idx];
+      if (cleared > 0 && target) {
+        btn.textContent = `▶ Continue (${target.code})`;
+      } else {
+        btn.textContent = window.ArgonI18n ? window.ArgonI18n.t('▶ Play Now') : '▶ Play Now';
+      }
+    }
+
+    async openLeaderboardModal(mode = 'daily', preloadedData = null) {
+      if (!window.ArgonLeaderboard) return;
+      this._lbMode = mode === 'alltime' ? 'alltime' : 'daily';
+      const boardKey = this._lbMode === 'daily'
+        ? window.ArgonLeaderboard.getTodayBoardKey()
+        : 'ALLTIME';
+
+      const tabDaily = document.getElementById('lb-tab-daily');
+      const tabAll = document.getElementById('lb-tab-alltime');
+      if (tabDaily) tabDaily.classList.toggle('accent', this._lbMode === 'daily');
+      if (tabAll) tabAll.classList.toggle('accent', this._lbMode === 'alltime');
+
+      const eye = document.getElementById('lb-eyebrow');
+      if (eye) {
+        eye.textContent = this._lbMode === 'daily'
+          ? `GLOBAL DAILY SEED • ${boardKey}`
+          : 'ALL-TIME ENDLESS DESCENT HALL OF FAME';
+      }
+
+      const csInput = document.getElementById('lb-callsign-input');
+      if (csInput) csInput.value = window.ArgonLeaderboard.callsign;
+
+      const wrap = document.getElementById('lb-table-wrap');
+      if (wrap && !preloadedData) {
+        wrap.innerHTML = '<div class="lb-empty">⏳ Fetching Global Deep-Core rankings...</div>';
+      }
+      this.openModal('leaderboard-overlay');
+
+      const data = preloadedData || await window.ArgonLeaderboard.fetchBoard(boardKey);
+      this.renderLeaderboardData(data);
+    }
+
+    renderLeaderboardData(data) {
+      const badge = document.getElementById('lb-source-badge');
+      const rankBanner = document.getElementById('lb-my-rank-banner');
+      const wrap = document.getElementById('lb-table-wrap');
+      if (!wrap) return;
+
+      const isGlobal = data && data.source === 'global';
+      if (badge) {
+        badge.textContent = isGlobal ? '🌐 GITHUB LIVE' : '💾 LOCAL / OFFLINE';
+        badge.classList.toggle('local', !isGlobal);
+      }
+
+      const lastRun = window.ArgonLeaderboard && (data && data.myEntry ? Object.assign({ board: data.board }, data.myEntry) : window.ArgonLeaderboard.lastRun);
+      const ghBtn = document.getElementById('lb-github-submit-btn');
+      const shareScoreBtn = document.getElementById('lb-share-score-btn');
+      if (ghBtn) {
+        if (lastRun && lastRun.score > 0) {
+          ghBtn.classList.remove('hidden');
+          ghBtn.onclick = () => {
+            const url = window.ArgonLeaderboard.buildGitHubSubmitUrl(lastRun);
+            if (url) window.open(url, '_blank', 'noopener,noreferrer');
+          };
+        } else {
+          ghBtn.classList.add('hidden');
+        }
+      }
+      if (shareScoreBtn) {
+        if (lastRun && lastRun.score > 0) {
+          shareScoreBtn.classList.remove('hidden');
+          shareScoreBtn.onclick = () => {
+            const hash = window.ArgonLeaderboard.encodeScoreHash(lastRun);
+            if (!hash) return;
+            const isFileProto = window.location.protocol === 'file:' || !window.location.origin || window.location.origin === 'null';
+            const url = isFileProto ? hash : `${window.location.origin}${window.location.pathname}${hash}`;
+            this.copyTextToClipboard(url, '🔗 Friend Score Challenge link copied! Send it to compete.');
+          };
+        } else {
+          shareScoreBtn.classList.add('hidden');
+        }
+      }
+
+      if (rankBanner) {
+        if (data && data.myRank && data.myEntry) {
+          rankBanner.classList.remove('hidden');
+          rankBanner.textContent = `🎖️ Your Rank: #${data.myRank} of ${data.totalPlayers} • Depth ${data.myEntry.depth} • ${data.myEntry.score.toLocaleString()} pts`;
+        } else {
+          rankBanner.classList.add('hidden');
+        }
+      }
+
+      const entries = (data && Array.isArray(data.entries)) ? data.entries : [];
+      if (entries.length === 0) {
+        wrap.innerHTML = '<div class="lb-empty">⛏️ No runs submitted on this board yet. Launch Today\'s Daily Run to claim #1!</div>';
+        return;
+      }
+
+      const ROBOT_LABELS = { robot1: 'Rusty', robot2: 'Sparky', robot3: 'Vulcan', robot4: 'Aero' };
+      const table = document.createElement('table');
+      table.className = 'lb-table';
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Pilot</th>
+            <th>Depth</th>
+            <th>Score</th>
+            <th>Combo</th>
+            <th>Rig</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      `;
+      const tbody = table.querySelector('tbody');
+      const myId = window.ArgonLeaderboard ? window.ArgonLeaderboard.playerId : '';
+      const toFlag = window.ArgonLeaderboard ? window.ArgonLeaderboard.countryCodeToFlag : () => '';
+
+      for (const row of entries) {
+        const tr = document.createElement('tr');
+        if (row.playerId === myId) tr.className = 'me';
+        const medal = row.rank === 1 ? '🥇' : (row.rank === 2 ? '🥈' : (row.rank === 3 ? '🥉' : `#${row.rank}`));
+        const flag = toFlag(row.country);
+        const mutIcons = (row.mutators || []).map(m => m === 'volatile' ? '🧨' : (m === 'magma' ? '🌋' : '💀')).join('');
+
+        const tdRank = document.createElement('td');
+        tdRank.className = 'lb-rank-cell';
+        tdRank.textContent = medal;
+
+        const tdName = document.createElement('td');
+        tdName.textContent = `${flag ? flag + ' ' : ''}${row.callsign || 'Miner'}${mutIcons ? ' ' + mutIcons : ''}`;
+
+        const tdDepth = document.createElement('td');
+        tdDepth.textContent = `D${row.depth}`;
+
+        const tdScore = document.createElement('td');
+        tdScore.className = 'lb-score-cell';
+        tdScore.textContent = (row.score || 0).toLocaleString();
+
+        const tdCombo = document.createElement('td');
+        tdCombo.textContent = `×${row.maxCombo || 1}`;
+
+        const tdRig = document.createElement('td');
+        tdRig.textContent = ROBOT_LABELS[row.robotId] || 'Rusty';
+
+        tr.append(tdRank, tdName, tdDepth, tdScore, tdCombo, tdRig);
+        tbody.appendChild(tr);
+      }
+
+      wrap.innerHTML = '';
+      wrap.appendChild(table);
     }
 
     openEndlessSetupModal() {
@@ -1645,9 +1854,26 @@
       });
       bind('softlock-retry-btn', () => this.restartCurrentLevel());
 
-      // Interactive 5-Step Boot-Camp + Endless Descent 2.0 / Daily Run + Mastery Lab
+      // Interactive 5-Step Boot-Camp + Endless Descent 2.0 / Daily Run + Mastery Lab + Global Leaderboard
       bind('title-endless-btn', () => this.openEndlessSetupModal());
       bind('title-daily-btn', () => this.startEndlessRun(true, []));
+      bind('title-leaderboard-btn', () => this.openLeaderboardModal('daily'));
+      bind('btn-leaderboard', () => this.openLeaderboardModal('daily'));
+      bind('lb-close-btn', () => this.closeAllModals());
+      bind('lb-tab-daily', () => this.openLeaderboardModal('daily'));
+      bind('lb-tab-alltime', () => this.openLeaderboardModal('alltime'));
+      bind('lb-play-daily-btn', () => this.startEndlessRun(true, []));
+      bind('lb-callsign-save-btn', () => {
+        const inp = document.getElementById('lb-callsign-input');
+        if (!inp || !window.ArgonLeaderboard) return;
+        const res = window.ArgonLeaderboard.setCallsign(inp.value);
+        if (res.ok) {
+          inp.value = res.callsign;
+          this.showToast(`🪪 Pilot callsign set to "${res.callsign}"`, '#00e676', 2200);
+        } else {
+          this.showToast('Callsign must be 2–16 characters.', '#ffab00', 2200);
+        }
+      });
       bind('endless-setup-close-btn', () => this.closeAllModals());
       bind('endless-launch-btn', () => this.startEndlessRun(false, Array.from(this._selectedMutators)));
       bind('endless-launch-daily-btn', () => this.startEndlessRun(true, Array.from(this._selectedMutators)));

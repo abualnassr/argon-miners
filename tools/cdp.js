@@ -152,6 +152,21 @@ async function runQA() {
     await sleep(400);
     await shot('05_endless_setup', 1280, 800);
 
+    // 4b. Global Daily Leaderboard Modal (fetches live data/leaderboard.json + merges local runs)
+    await evalJS(`
+      (async () => {
+        window.ArgonLeaderboard.upsertLocalEntry(window.ArgonLeaderboard.getTodayBoardKey(), {
+          playerId: window.ArgonLeaderboard.playerId, callsign: 'Bandar', score: 14850, depth: 7, maxCombo: 6, robotId: 'robot4', mutators: ['volatile', 'glass'], country: 'SA'
+        });
+        window.ArgonLeaderboard.upsertLocalEntry(window.ArgonLeaderboard.getTodayBoardKey(), {
+          playerId: 'rival_demo', callsign: 'CoreAce', score: 11200, depth: 5, maxCombo: 4, robotId: 'robot2', mutators: ['magma'], country: 'JP'
+        });
+        await window.game.openLeaderboardModal('daily');
+      })()
+    `);
+    await sleep(450);
+    await shot('05b_leaderboard', 1280, 800);
+
     // 5. Endless Descent Boss Depth 5 Arena with Magma + Post-FX Heat Shimmer!
     await evalJS(`
       window.game.closeAllModals();

@@ -187,7 +187,17 @@
     'EVA_REWIND': 'تم تفعيل الإرجاع الزمني.',
     'EVA_BOSS_DOWN': 'تم تدمير زعيم الأعماق!',
     'EVA_WIN': 'تم تأمين القطاع بنجاح.',
-    'EVA_P2P_JOIN': 'تم اتصال الشريك بنجاح.'
+    'EVA_P2P_JOIN': 'تم اتصال الشريك بنجاح.',
+    'ARGON MINERS 2.5 • ULTRA 2D EDITION': 'منقبو الأرجون 2.5 • نسخة ثنائية الأبعاد فائقة',
+    'Dig earth → Drop boulders → Grab glowing Argon → Escape alive.': 'احفر التربة ← أسقط الصخور ← اجمع الأرجون المتوهج ← اهرب حياً.',
+    '▶ Play Now': '▶ العب الآن',
+    '🏆 Leaderboard': '🏆 لوحة الصدارة',
+    '🏆 GLOBAL LEADERBOARD': '🏆 لوحة الصدارة العالمية',
+    '☰ Campaigns (84)': '☰ الحملات (84)',
+    '🔥 Endless': '🔥 لا نهائي',
+    '🧬 Mastery': '🧬 المختبر',
+    '🌐 P2P': '🌐 جماعي',
+    '🛠 Workshop': '🛠 الورشة'
   };
 
   const STR_EN = {

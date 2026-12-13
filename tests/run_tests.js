@@ -14,6 +14,7 @@ global.localStorage = {
 require(path.join(__dirname, '..', 'js', 'levels.js'));
 require(path.join(__dirname, '..', 'js', 'mastery.js'));
 require(path.join(__dirname, '..', 'js', 'ghost.js'));
+require(path.join(__dirname, '..', 'js', 'leaderboard.js'));
 require(path.join(__dirname, '..', 'js', 'engine.js'));
 require(path.join(__dirname, '..', 'js', 'mobile-controls.js'));
 
@@ -1226,6 +1227,32 @@ test('V2.5 Rig Mastery Lab Mk.II: unlocks with Core Shards, buffs engine spec, a
   mastery.setEnabledInCampaign(false);
   assert.strictEqual(engine.getRobotSpec().wobbleDuration, baseWobble, 'Disabling campaign Mk.II must revert to base spec');
   mastery.setEnabledInCampaign(true);
+});
+
+test('V2.5 Global Daily Leaderboard: sanitizes callsigns, converts country flags, and ranks local fallback scores', () => {
+  const lb = global.window.ArgonLeaderboard;
+  assert.strictEqual(lb.sanitizeCallsign('  <b>Bandar</b>  '), 'bBandar/b');
+  assert.strictEqual(lb.sanitizeCallsign('A'), '');
+  assert.strictEqual(lb.setCallsign('CaptainArgon').ok, true);
+  assert.strictEqual(lb.callsign, 'CaptainArgon');
+  assert.strictEqual(lb.countryCodeToFlag('SA').length > 0, true);
+
+  // Offline/local upsert & sort test
+  const key = 'DAILY-2026-12-13';
+  lb.upsertLocalEntry(key, { playerId: 'other_1', callsign: 'Rival', score: 9000, depth: 6, maxCombo: 5, robotId: 'robot4', mutators: ['glass'], country: 'US' });
+  lb.upsertLocalEntry(key, { playerId: lb.playerId, callsign: 'CaptainArgon', score: 12500, depth: 8, maxCombo: 7, robotId: 'robot2', mutators: ['volatile'], country: 'SA' });
+  const board = lb.buildLocalResponse(key);
+  assert.strictEqual(board.entries.length, 2);
+  assert.strictEqual(board.entries[0].callsign, 'CaptainArgon');
+  assert.strictEqual(board.myRank, 1);
+
+  // #score= link round-trip + GitHub Action issue URL
+  const hash = lb.encodeScoreHash({ board: key, playerId: lb.playerId, callsign: 'CaptainArgon', score: 12500, depth: 8, maxCombo: 7, robotId: 'robot2', mutators: ['volatile'] });
+  assert.ok(hash && hash.startsWith('#score='));
+  const decoded = lb.decodeScoreHash(`https://abualnassr.github.io/argon-miners/${hash}`);
+  assert.ok(decoded && decoded.callsign === 'CaptainArgon' && decoded.score === 12500 && decoded.depth === 8);
+  const ghUrl = lb.buildGitHubSubmitUrl(decoded);
+  assert.ok(ghUrl && ghUrl.startsWith('https://github.com/abualnassr/argon-miners/issues/new?title='));
 });
 
 const asyncChecks = (async () => {

@@ -1,0 +1,145 @@
+name: Update Global Leaderboard
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  record-score:
+    if: startsWith(github.event.issue.title, '[SCORE]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate & record score into data/leaderboard.json
+        id: record
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = context.payload.issue.body || '';
+            const match = body.match(/```json\s*([\s\S]*?)```/i);
+            if (!match) {
+              core.setFailed('No JSON score block found in issue body.');
+              return;
+            }
+            let payload;
+            try {
+              payload = JSON.parse(match[1]);
+            } catch (err) {
+              core.setFailed('Invalid JSON payload.');
+              return;
+            }
+
+            const VALID_ROBOTS = new Set(['robot1', 'robot2', 'robot3', 'robot4']);
+            const VALID_MUTATORS = new Set(['volatile', 'magma', 'glass']);
+            const rawBoard = String(payload.board || '').trim().toUpperCase();
+            if (rawBoard !== 'ALLTIME' && !/^DAILY-\d{4}-\d{2}-\d{2}$/.test(rawBoard)) {
+              core.setFailed(`Invalid board key: ${rawBoard}`);
+              return;
+            }
+
+            const cleanCallsign = String(payload.callsign || context.actor || 'Miner')
+              .replace(/[<>&"'`\r\n\t]/g, '')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, 16) || 'Argon Miner';
+
+            const score = Math.max(0, Math.min(9999999, Math.floor(Number(payload.score) || 0)));
+            const depth = Math.max(1, Math.min(250, Math.floor(Number(payload.depth) || 1)));
+            const maxCombo = Math.max(1, Math.min(99, Math.floor(Number(payload.maxCombo) || 1)));
+            const robotId = VALID_ROBOTS.has(payload.robotId) ? payload.robotId : 'robot1';
+            const mutators = Array.isArray(payload.mutators)
+              ? payload.mutators.filter(m => VALID_MUTATORS.has(m)).slice(0, 3)
+              : [];
+
+            const playerId = `gh_${context.actor}`;
+            const entry = {
+              playerId,
+              callsign: cleanCallsign,
+              github: context.actor,
+              score,
+              depth,
+              maxCombo,
+              robotId,
+              mutators,
+              updatedAt: new Date().toISOString()
+            };
+
+            const filePath = 'data/leaderboard.json';
+            let db = { updatedAt: new Date().toISOString(), boards: { ALLTIME: [] } };
+            if (fs.existsSync(filePath)) {
+              db = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+            }
+            if (!db.boards || typeof db.boards !== 'object') db.boards = {};
+
+            const upsert = (boardKey) => {
+              const list = Array.isArray(db.boards[boardKey]) ? db.boards[boardKey].slice() : [];
+              const idx = list.findIndex(e => e.playerId === playerId);
+              if (idx >= 0) {
+                if (entry.score >= list[idx].score) list[idx] = entry;
+                else list[idx].callsign = entry.callsign;
+              } else {
+                list.push(entry);
+              }
+              list.sort((a, b) => (b.score - a.score) || (b.depth - a.depth));
+              db.boards[boardKey] = list.slice(0, 25);
+              return db.boards[boardKey].findIndex(e => e.playerId === playerId) + 1;
+            };
+
+            const rank = upsert(rawBoard);
+            if (rawBoard !== 'ALLTIME') upsert('ALLTIME');
+
+            // Prune daily boards older than 14 days to keep leaderboard.json compact
+            const cutoff = Date.now() - 14 * 86400 * 1000;
+            for (const key of Object.keys(db.boards)) {
+              if (key.startsWith('DAILY-')) {
+                const ts = Date.parse(key.slice(6));
+                if (!Number.isNaN(ts) && ts < cutoff) delete db.boards[key];
+              }
+            }
+
+            db.updatedAt = new Date().toISOString();
+            fs.writeFileSync(filePath, JSON.stringify(db, null, 2) + '\n', 'utf8');
+
+            core.setOutput('rank', String(rank || 1));
+            core.setOutput('board', rawBoard);
+            core.setOutput('callsign', cleanCallsign);
+            core.setOutput('score', String(score));
+            core.setOutput('depth', String(depth));
+
+      - name: Commit & push updated leaderboard
+        run: |
+          git config user.name "argon-miners-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/leaderboard.json
+          git diff --cached --quiet || git commit -m "chore(leaderboard): ${{ steps.record.outputs.callsign }} — ${{ steps.record.outputs.board }} (${{ steps.record.outputs.score }} pts)"
+          git push origin main
+
+      - name: Comment rank & close issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const rank = '${{ steps.record.outputs.rank }}';
+            const board = '${{ steps.record.outputs.board }}';
+            const score = Number('${{ steps.record.outputs.score }}').toLocaleString();
+            const depth = '${{ steps.record.outputs.depth }}';
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `🏆 **Score verified & published to Global Board!**\n\n- **Board:** \`${board}\`\n- **Rank:** **#${rank}**\n- **Depth:** D${depth} | **Score:** ${score} pts\n\nLive on [Argon Miners](https://abualnassr.github.io/argon-miners/) within ~30 seconds!`
+            });
+            await github.rest.issues.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              state: 'closed'
+            });

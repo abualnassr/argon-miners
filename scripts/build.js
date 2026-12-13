@@ -17,6 +17,7 @@ const JS_FILES = [
   'js/endless.js',
   'js/mastery.js',
   'js/ghost.js',
+  'js/leaderboard.js',
   'js/engine.js',
   'js/renderer.js',
   'js/postfx2d.js',
@@ -27,7 +28,9 @@ const JS_FILES = [
 ];
 const ICON_FILES = [
   'assets/icons/icon-192.png',
-  'assets/icons/icon-512.png'
+  'assets/icons/icon-512.png',
+  'assets/screenshots/gameplay-2d.png',
+  'data/leaderboard.json'
 ];
 const SPRITE_KEYS = [
   'abyss_angler',
@@ -85,16 +88,13 @@ function copyDirRecursive(srcDir, dstDir) {
   return bytes;
 }
 
-function cleanDistPreservingNetlify() {
+function cleanDist() {
+  fs.rmSync(DIST, { recursive: true, force: true });
   fs.mkdirSync(DIST, { recursive: true });
-  for (const entry of fs.readdirSync(DIST)) {
-    if (entry === '.netlify') continue;
-    fs.rmSync(path.join(DIST, entry), { recursive: true, force: true });
-  }
 }
 
 function build() {
-  cleanDistPreservingNetlify();
+  cleanDist();
 
   let totalBytes = 0;
   for (const rel of PRODUCTION_FILES) {
@@ -112,7 +112,7 @@ function build() {
   totalBytes += copyDirRecursive(path.join(ROOT, 'v1'), path.join(DIST, 'v1'));
 
   const mb = (totalBytes / (1024 * 1024)).toFixed(2);
-  console.log(`Built dist/ Argon Miners 2.0 Ultra 2D (${mb} MB, including v1/ archive). Preserved dist/.netlify.`);
+  console.log(`Built dist/ Argon Miners 2.5 Ultra 2D (${mb} MB, including v1/ archive).`);
 }
 
 build();

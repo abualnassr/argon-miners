@@ -1,5 +1,5 @@
 // sw.js — Offline PWA Service Worker for Argon Miners 2.5 Ultra 2D
-const CACHE_NAME = 'argon-miners-v8';
+const CACHE_NAME = 'argon-miners-v9';
 
 const CORE_ASSETS = [
   './',
@@ -15,6 +15,7 @@ const CORE_ASSETS = [
   './js/endless.js',
   './js/mastery.js',
   './js/ghost.js',
+  './js/leaderboard.js',
   './js/engine.js',
   './js/renderer.js',
   './js/postfx2d.js',
@@ -84,6 +85,7 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/data/leaderboard.json')) return;
 
   // Stale-while-revalidate for static sprite/icon images
   if (isImageRequest(event.request)) {

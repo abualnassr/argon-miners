@@ -24,7 +24,7 @@ const MIME_TYPES = {
 };
 
 const ALLOWED_ROOT_FILES = new Set(['index.html', 'manifest.json', 'sw.js']);
-const ALLOWED_PREFIXES = ['css/', 'js/', 'assets/', 'vendor/', 'v1/'];
+const ALLOWED_PREFIXES = ['css/', 'js/', 'assets/', 'data/', 'vendor/', 'v1/'];
 
 function isAllowedRelPath(relPosix) {
   if (ALLOWED_ROOT_FILES.has(relPosix)) return true;

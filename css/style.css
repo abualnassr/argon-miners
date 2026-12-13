@@ -2358,3 +2358,201 @@ body.mobile-platform #btn-mobile-peek {
   color: #ffea00;
   background: rgba(255, 234, 0, 0.16);
 }
+
+/* ==================== CLEAN FTUE TITLE SCREEN & GLOBAL LEADERBOARD ==================== */
+.hero-primary-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.hero-play-big {
+  padding: 13px 28px !important;
+  font-size: 0.96rem !important;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 28px rgba(0, 229, 255, 0.42);
+}
+.hero-daily-btn {
+  border-color: rgba(0, 230, 118, 0.58) !important;
+  color: #69f0ae !important;
+  padding: 12px 18px !important;
+}
+.hero-lb-btn {
+  border-color: rgba(255, 214, 0, 0.58) !important;
+  color: #ffd54f !important;
+  padding: 12px 18px !important;
+}
+.cta-secondary-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+.cta-secondary-strip .hud-btn {
+  padding: 7px 12px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+.robot-selector-4col {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+.robot-selector-4col .robot-card {
+  width: 100%;
+  min-width: 0;
+  padding: 15px 10px 9px 10px;
+}
+.robot-selector-4col .robot-card.locked::after {
+  top: 4px;
+  right: 5px;
+  font-size: 0.54rem;
+  padding: 1px 5px;
+}
+.level-num,
+#hud-par-delta {
+  white-space: nowrap;
+}
+@media (max-width: 1420px) {
+  #btn-p2p .btn-label {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .robot-selector-4col {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+.title-drawers-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+}
+.title-drawer {
+  border-radius: 10px;
+  background: rgba(10, 17, 34, 0.72);
+  border: 1px solid var(--border-subtle);
+  padding: 8px 12px;
+}
+.title-drawer summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--argon-cyan);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.title-drawer summary::-webkit-details-marker {
+  display: none;
+}
+.title-drawer summary::after {
+  content: '▾';
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+.title-drawer[open] summary::after {
+  transform: rotate(180deg);
+}
+
+/* Global Leaderboard Modal */
+.lb-source-badge {
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 230, 118, 0.14);
+  border: 1px solid rgba(0, 230, 118, 0.45);
+  color: #69f0ae;
+  white-space: nowrap;
+}
+.lb-source-badge.local {
+  background: rgba(255, 171, 0, 0.14);
+  border-color: rgba(255, 171, 0, 0.45);
+  color: #ffd54f;
+}
+.lb-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.lb-tabs, .lb-callsign-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lb-my-rank {
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.42);
+  color: #e0f7fa;
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+.lb-table-wrap {
+  max-height: 330px;
+  overflow-y: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(6, 10, 20, 0.85);
+}
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+.lb-table th {
+  position: sticky;
+  top: 0;
+  background: rgba(15, 23, 42, 0.96);
+  color: #94a3b8;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.lb-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  color: #e2e8f0;
+}
+.lb-table tr.me {
+  background: rgba(0, 229, 255, 0.14);
+}
+.lb-table tr.me td {
+  color: #ffffff;
+  font-weight: 800;
+}
+.lb-rank-cell {
+  font-weight: 900;
+  width: 44px;
+}
+.lb-score-cell {
+  font-family: var(--font-mono);
+  font-weight: 900;
+  color: #ffea00;
+}
+.lb-empty {
+  padding: 26px 14px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
