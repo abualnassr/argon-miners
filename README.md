@@ -61,7 +61,7 @@ Zero npm dependencies — only Node.js is required:
 
 ```powershell
 npm start   # Local & LAN server (http://localhost:3000)
-npm test    # 40 automated unit tests
+npm test    # 44 automated unit tests
 npm run qa  # 11-shot headless Chrome CDP visual QA (0 console errors)
 npm run build
 ```

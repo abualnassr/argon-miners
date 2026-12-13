@@ -11,7 +11,7 @@
       titleAr: 'راستي Mk.II — التيتان الذهبي',
       desc: '+0.20s Overhead Boulder Brace, +10% Push Speed & Golden Prestige Aura',
       descAr: '+0.20 ثانية إضافية لتثبيت الصخور، +10% سرعة دفع وهالة ذهبية',
-      mods: { extraWobble: 0.20, moveSpeedMult: 1.08 }
+      mods: { extraWobble: 0.20, moveSpeedMult: 1.10 }
     },
     {
       robotId: 'robot2',

@@ -1395,14 +1395,14 @@
       const prismImg = this.getSprite('prism_mirror');
       if (prismImg) {
         ctx.drawImage(prismImg, -ts * 0.48, -ts * 0.48, ts * 0.96, ts * 0.96);
-      } else {
-        ctx.strokeStyle = '#80d8ff';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(-ts * 0.34, ts * 0.34);
-        ctx.lineTo(ts * 0.34, -ts * 0.34);
-        ctx.stroke();
       }
+      // Crisp 45-degree optical plane guide ('/' when !mirrorFlip, '\' when flipped) so bounce angle is always readable
+      ctx.strokeStyle = 'rgba(128, 216, 255, 0.92)';
+      ctx.lineWidth = Math.max(2, ts * 0.065);
+      ctx.beginPath();
+      ctx.moveTo(-ts * 0.30, ts * 0.30);
+      ctx.lineTo(ts * 0.30, -ts * 0.30);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -1874,7 +1874,11 @@
         if (e.dead) continue;
         if ((e.state === 'WOBBLING' || e.state === 'FALLING') && (e.type === ENT_TYPE.BOULDER || e.type === ENT_TYPE.NITRO)) {
           let endY = e.y + 1;
-          while (endY < engine.rows && engine.terrain[endY][e.x] === TILE.EMPTY) {
+          while (
+            endY < engine.rows &&
+            (engine.terrain[endY][e.x] === TILE.EMPTY || engine.terrain[endY][e.x] === TILE.LAVA) &&
+            !engine.isFloorBarrierClosed(e.x, endY)
+          ) {
             const blocker = engine.getEntityAt(e.x, endY);
             if (blocker && blocker.id !== e.id && blocker.type !== ENT_TYPE.GEM) break;
             endY++;
@@ -1895,7 +1899,14 @@
         }
       }
 
-      if (window.game && window.game.snapHeld && engine.miner && engine.miner.alive && engine.miner.dir) {
+      const mobileSnapActive = Boolean(
+        window.game &&
+        window.game.mobileControls &&
+        window.game.mobileControls.provider &&
+        (window.game.mobileControls.provider.snapHeld || window.game.mobileControls.provider.snapArmed)
+      );
+      const isSnapActive = Boolean((window.game && window.game.snapHeld) || mobileSnapActive);
+      if (isSnapActive && engine.miner && engine.miner.alive && engine.miner.dir) {
         const tx = engine.miner.x + engine.miner.dir.dx;
         const ty = engine.miner.y + engine.miner.dir.dy;
         if (engine.inBounds(tx, ty)) {
@@ -1908,6 +1919,30 @@
           ctx.moveTo(px + pad, py + ts - pad - arm); ctx.lineTo(px + pad, py + ts - pad); ctx.lineTo(px + pad + arm, py + ts - pad);
           ctx.moveTo(px + ts - pad - arm, py + ts - pad); ctx.lineTo(px + ts - pad, py + ts - pad); ctx.lineTo(px + ts - pad, py + ts - pad - arm);
           ctx.stroke();
+        }
+        // Show extended Tractor Pull beam preview when active rig has tractorRange >= 2 (Aero or Flux Magnet!)
+        const spec = engine.getRobotSpec ? engine.getRobotSpec() : null;
+        if (spec && spec.tractorRange >= 2) {
+          let reach = 1;
+          for (let d = 2; d <= spec.tractorRange; d++) {
+            const gx = engine.miner.x + engine.miner.dir.dx * d;
+            const gy = engine.miner.y + engine.miner.dir.dy * d;
+            if (!engine.inBounds(gx, gy) || engine.isFloorBarrierClosed(gx, gy)) break;
+            const cell = engine.terrain[gy][gx];
+            reach = d;
+            if (cell !== TILE.EMPTY && cell !== TILE.LAVA) break;
+          }
+          if (reach >= 2) {
+            ctx.save();
+            ctx.strokeStyle = `rgba(0, 229, 255, ${0.55 + 0.35 * pulse})`;
+            ctx.lineWidth = Math.max(2, ts * 0.055);
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo((engine.miner.x + 0.5) * ts, (engine.miner.y + 0.5) * ts);
+            ctx.lineTo((engine.miner.x + engine.miner.dir.dx * reach + 0.5) * ts, (engine.miner.y + engine.miner.dir.dy * reach + 0.5) * ts);
+            ctx.stroke();
+            ctx.restore();
+          }
         }
       }
       ctx.restore();

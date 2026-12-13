@@ -150,6 +150,11 @@
       const digMult = (up.drillSpeedMult || 1.0) * (mk2.drillSpeedMult || 1.0);
       const moveMult = (up.moveSpeedMult || 1.0) * (mk2.moveSpeedMult || 1.0);
       const glass = Boolean(up.glassCannon);
+      const tractorBonus = (up.tractorBonus || 0) + (mk2.tractorBonus || 0);
+      // Base 1-tile Snap-Drill is standard; +1 Tractor Range gives 2-tile pull for non-Aero rigs and 3-tile pull for Aero!
+      const effectiveTractor = (base.tractorRange || 0) > 0
+        ? base.tractorRange + tractorBonus
+        : (tractorBonus > 0 ? 1 + tractorBonus : 0);
       return {
         ...base,
         stepTime: Math.max(0.060, base.stepTime / moveMult),
@@ -158,7 +163,7 @@
         wobbleDuration: base.wobbleDuration + (up.extraWobble || 0) + (mk2.extraWobble || 0),
         startingBombs: (base.startingBombs || 0) + (up.bonusBombs || 0) + (mk2.bonusBombs || 0),
         startingShields: glass ? 0 : (base.startingShields || 0) + (up.bonusShields || 0) + (mk2.bonusShields || 0),
-        tractorRange: (base.tractorRange || 0) + (up.tractorBonus || 0) + (mk2.tractorBonus || 0)
+        tractorRange: effectiveTractor
       };
     }
 
@@ -701,11 +706,58 @@
     isCellCompletelyFreeForPhysics(x, y) {
       if (!this.inBounds(x, y)) return false;
       if (this.miner.alive && this.miner.x === x && this.miner.y === y) return false;
+      if (this.coopMiner && this.coopMiner.alive && this.coopMiner.x === x && this.coopMiner.y === y) return false;
       const t = this.terrain[y][x];
       if (t !== TILE.EMPTY && t !== TILE.LAVA) return false;
       if (this.isFloorBarrierClosed(x, y)) return false;
       if (this.getEntityAt(x, y)) return false;
       return true;
+    }
+
+    handlePushedObjectFloorTriggers(ent, moveDx) {
+      if (!ent || ent.dead) return;
+      const bx = ent.x;
+      const by = ent.y;
+
+      // Bounce Mushroom Pad ricochet (up to 2 extra tiles horizontally)
+      if (this.floor[by][bx] === FLOOR.BOUNCE && moveDx) {
+        let targetBounceX = bx;
+        for (let step = 1; step <= 2; step++) {
+          const testX = bx + moveDx * step;
+          if (this.isCellCompletelyFreeForPhysics(testX, by)) {
+            targetBounceX = testX;
+            if (this.floor[by][testX] === FLOOR.SWITCH || this.floor[by][testX] === FLOOR.WARP) {
+              break;
+            }
+          } else {
+            break;
+          }
+        }
+        if (targetBounceX !== bx) {
+          this.clearLavaAt(targetBounceX, by);
+          ent.x = targetBounceX;
+          this.shockwaves.push({ x: bx + 0.5, y: by + 0.5, r: 0.1, maxR: 1.7, alpha: 1, color: '#00e676' });
+          this.spawnSparkleParticles(bx, by, '#00e676', 12);
+          this.addFloatingText(targetBounceX, by, '🍄 RICOCHET!', '#69f0ae');
+        }
+      }
+
+      // Quantum Warp Pad teleport
+      if (this.floor[ent.y][ent.x] === FLOOR.WARP) {
+        const partner = this.findPartnerWarpPad(ent.x, ent.y);
+        if (partner && this.isCellCompletelyFreeForPhysics(partner.x, partner.y)) {
+          const oldX = ent.x;
+          const oldY = ent.y;
+          this.clearLavaAt(partner.x, partner.y);
+          ent.x = partner.x;
+          ent.y = partner.y;
+          ent.rx = partner.x;
+          ent.ry = partner.y;
+          this.shockwaves.push({ x: oldX + 0.5, y: oldY + 0.5, r: 0.1, maxR: 1.6, alpha: 1, color: '#d500f9' });
+          this.shockwaves.push({ x: partner.x + 0.5, y: partner.y + 0.5, r: 0.1, maxR: 1.8, alpha: 1, color: '#00e5ff' });
+          this.addFloatingText(partner.x, partner.y, '🌀 WARPED!', '#ea80fc');
+        }
+      }
     }
 
     // ==================== PLAYER INPUT & MOVEMENT ====================
@@ -744,7 +796,7 @@
         this.spawnSparkleParticles(nx, ny, '#ffab00', 12);
         this.addFloatingText(nx, ny, 'BREACHED!', '#00e676');
         if (window.ArgonAudio) {
-          window.ArgonAudio.playDig();
+          window.ArgonAudio.playDig(this.campaignBiome);
           window.ArgonAudio.playBoulderThud(0.9);
         }
         if (this.onMinerAction) this.onMinerAction('dig');
@@ -779,7 +831,7 @@
         this.recoilX += dir.dx * 0.08;
         this.recoilY += dir.dy * 0.08;
         this.spawnDirtParticles(nx, ny, dir.dx, dir.dy);
-        if (window.ArgonAudio) window.ArgonAudio.playDig();
+        if (window.ArgonAudio) window.ArgonAudio.playDig(this.campaignBiome);
         if (this.onMinerAction) this.onMinerAction('dig');
 
         if (!snapOnly) {
@@ -882,45 +934,7 @@
               if (window.ArgonAudio) window.ArgonAudio.playPush();
               if (this.onMinerAction) this.onMinerAction('push');
 
-              // Check if pushed onto a Bounce Mushroom Pad!
-              if (this.floor[by][bx] === FLOOR.BOUNCE) {
-                let targetBounceX = bx;
-                for (let step = 1; step <= 2; step++) {
-                  const testX = bx + dir.dx * step;
-                  if (this.isCellCompletelyFreeForPhysics(testX, by)) {
-                    targetBounceX = testX;
-                    if (this.floor[by][testX] === FLOOR.SWITCH || this.floor[by][testX] === FLOOR.WARP) {
-                      break;
-                    }
-                  } else {
-                    break;
-                  }
-                }
-                if (targetBounceX !== bx) {
-                  this.clearLavaAt(targetBounceX, by);
-                  targetEnt.x = targetBounceX;
-                  this.shockwaves.push({ x: bx + 0.5, y: by + 0.5, r: 0.1, maxR: 1.7, alpha: 1, color: '#00e676' });
-                  this.spawnSparkleParticles(bx, by, '#00e676', 12);
-                  this.addFloatingText(targetBounceX, by, '🍄 RICOCHET!', '#69f0ae');
-                }
-              }
-
-              // Check if pushed onto a Quantum Warp Pad!
-              if (this.floor[targetEnt.y][targetEnt.x] === FLOOR.WARP) {
-                const partner = this.findPartnerWarpPad(targetEnt.x, targetEnt.y);
-                if (partner && this.isCellCompletelyFreeForPhysics(partner.x, partner.y)) {
-                  const oldX = targetEnt.x;
-                  const oldY = targetEnt.y;
-                  this.clearLavaAt(partner.x, partner.y);
-                  targetEnt.x = partner.x;
-                  targetEnt.y = partner.y;
-                  targetEnt.rx = partner.x;
-                  targetEnt.ry = partner.y;
-                  this.shockwaves.push({ x: oldX + 0.5, y: oldY + 0.5, r: 0.1, maxR: 1.6, alpha: 1, color: '#d500f9' });
-                  this.shockwaves.push({ x: partner.x + 0.5, y: partner.y + 0.5, r: 0.1, maxR: 1.8, alpha: 1, color: '#00e5ff' });
-                  this.addFloatingText(partner.x, partner.y, '🌀 WARPED!', '#ea80fc');
-                }
-              }
+              this.handlePushedObjectFloorTriggers(targetEnt, dir.dx);
 
               if (!snapOnly) {
                 this.miner.x = nx;
@@ -1082,13 +1096,21 @@
         });
         this.spawnSparkleParticles(this.miner.x, this.miner.y, '#ffab00', 22);
 
-        // Brace all nearby boulders so nothing drops on Rusty for 1.4s
+        // Brace nearby falling/wobbling/unsupported boulders so nothing drops on Rusty for 1.4s
         for (let i = 0; i < this.entities.length; i++) {
           const e = this.entities[i];
           if (!e.dead && this.isHeavyObjectType(e.type) && e.type !== ENT_TYPE.GEM) {
             if (Math.abs(e.x - this.miner.x) <= 2 && Math.abs(e.y - this.miner.y) <= 2) {
-              e.state = 'WOBBLING';
-              e.wobbleTimer = Math.max(e.wobbleTimer, 1.4);
+              const belowY = e.y + 1;
+              const unsupported =
+                this.inBounds(e.x, belowY) &&
+                !this.isFloorBarrierClosed(e.x, belowY) &&
+                (this.terrain[belowY][e.x] === TILE.EMPTY || this.terrain[belowY][e.x] === TILE.LAVA) &&
+                !this.getEntityAt(e.x, belowY);
+              if (e.state === 'WOBBLING' || e.state === 'FALLING' || unsupported) {
+                e.state = 'WOBBLING';
+                e.wobbleTimer = Math.max(e.wobbleTimer, 1.4);
+              }
             }
           }
         }
@@ -1139,9 +1161,12 @@
               this.setTerrainTile(x3, y, TILE.EMPTY);
               e2.x = x3;
               e2.targetRotation += dir.dx * (Math.PI / 2);
+              this.handlePushedObjectFloorTriggers(e2, dir.dx);
               e1.x = x2;
               e1.targetRotation += dir.dx * (Math.PI / 2);
+              this.handlePushedObjectFloorTriggers(e1, dir.dx);
               this.miner.x = x1;
+              this.handleMinerFloorTriggers(dir);
               this.spawnSparkleParticles(x2, y, '#ffab00', 16);
             } else if (
               !e2 &&
@@ -1165,7 +1190,9 @@
                 e1.x = x3;
                 e1.targetRotation += dir.dx * (Math.PI / 2);
               }
+              this.handlePushedObjectFloorTriggers(e1, dir.dx);
               this.miner.x = x1;
+              this.handleMinerFloorTriggers(dir);
               this.spawnSparkleParticles(e1.x, y, '#ffab00', 16);
             }
           }
@@ -1251,6 +1278,8 @@
         this.addFloatingText(this.miner.x, this.miner.y, '⚡ TURBO TUNNEL BORE!', '#00e676');
         if (this.terrain[this.miner.y][this.miner.x] === TILE.EXIT && this.exitOpen) {
           this.winLevel();
+        } else {
+          this.handleMinerFloorTriggers(dir);
         }
         return true;
       }
@@ -1290,6 +1319,9 @@
               if (ent.dead) continue;
               if (ent.type === ENT_TYPE.BOULDER) {
                 ent.dead = true;
+              } else if (ent.type === ENT_TYPE.NITRO) {
+                ent.dead = true;
+                this.detonateAt(tx, ty);
               } else if (ent.type === ENT_TYPE.HUNTER) {
                 this.crushHunter(ent);
               } else if (ent.type === ENT_TYPE.CREEPER) {
@@ -1332,7 +1364,7 @@
         }
         const t = this.terrain[ty][tx];
         if (this.isFloorBarrierClosed(tx, ty)) continue;
-        if (t === TILE.EMPTY || t === TILE.EARTH || t === TILE.CHARGE_PICKUP || (t === TILE.EXIT && this.exitOpen)) {
+        if (t === TILE.EMPTY || t === TILE.EARTH || t === TILE.CHARGE_PICKUP || t === TILE.CRYO || (t === TILE.EXIT && this.exitOpen)) {
           const ent = this.getEntityAt(tx, ty);
           if (!ent || ent.type === ENT_TYPE.GEM) {
             blinkX = tx;
@@ -1347,6 +1379,8 @@
       } else if (this.terrain[blinkY][blinkX] === TILE.CHARGE_PICKUP) {
         this.setTerrainTile(blinkX, blinkY, TILE.EMPTY);
         this.miner.bombs++;
+      } else if (this.terrain[blinkY][blinkX] === TILE.CRYO) {
+        this.triggerCryoCore(blinkX, blinkY);
       }
 
       this.shockwaves.push({ x: startX + 0.5, y: startY + 0.5, r: 0.15, maxR: 2.2, alpha: 1, color: '#00e5ff' });
@@ -1379,6 +1413,8 @@
       this.addFloatingText(blinkX, blinkY, '⚡ QUANTUM PHASE BLINK!', '#00e5ff');
       if (this.terrain[blinkY][blinkX] === TILE.EXIT && this.exitOpen) {
         this.winLevel();
+      } else {
+        this.handleMinerFloorTriggers(dir);
       }
       return true;
     }
@@ -1630,6 +1666,7 @@
       this.entities.sort((a, b) => b.y - a.y || a.x - b.x);
 
       this.miner.holdingWeight = false;
+      this._frameLandedCount = 0;
 
       // Update Physics & AI Entities
       for (let i = 0; i < this.entities.length; i++) {
@@ -1659,6 +1696,10 @@
         ent.rx += (ent.x - ent.rx) * eLerp;
         ent.ry += (ent.y - ent.ry) * eLerp;
         ent.rotation += (ent.targetRotation - ent.rotation) * eLerp;
+      }
+
+      if (this._frameLandedCount >= 2 && window.ArgonAudio && typeof window.ArgonAudio.playCascade === 'function') {
+        window.ArgonAudio.playCascade(this._frameLandedCount);
       }
 
       // Clean up dead entities
@@ -1753,13 +1794,14 @@
         return;
       }
 
-      // Check if resting directly above the Miner (Miner holds up resting objects!)
+      // Check if resting directly above the Miner (or Co-op P2 Miner — rigs hold up resting objects!)
       const minerDirectlyBelow = this.miner.alive && !this.miner.won && this.miner.x === belowX && this.miner.y === belowY;
-      if (minerDirectlyBelow && ent.state !== 'FALLING') {
+      const coopDirectlyBelow = Boolean(this.coopMiner && this.coopMiner.alive && this.coopMiner.x === belowX && this.coopMiner.y === belowY);
+      if ((minerDirectlyBelow || coopDirectlyBelow) && ent.state !== 'FALLING') {
         ent.state = 'RESTING';
         ent.wobbleTimer = 0;
         ent.rollDir = 0;
-        this.miner.holdingWeight = true;
+        if (minerDirectlyBelow) this.miner.holdingWeight = true;
         return;
       }
 
@@ -2019,6 +2061,7 @@
         }
 
         if (ent.type === ENT_TYPE.BOULDER || ent.type === ENT_TYPE.PRISM) {
+          this._frameLandedCount = (this._frameLandedCount || 0) + 1;
           this.screenShake = Math.max(this.screenShake, Math.min(0.28, 0.08 * impactDist));
           this.spawnDustParticles(ent.x, ent.y + 0.45, 7);
           if (window.ArgonAudio) window.ArgonAudio.playBoulderThud(Math.min(1.5, 0.7 + impactDist * 0.25));
@@ -2364,11 +2407,13 @@
           ent.y = ny;
           ent.stepCount = (ent.stepCount || 0) + 1;
 
-          // Regrows Spore-Earth behind itself every 4 steps if tile is clear of Miner, bombs, entities, and floor pads
+          // Regrows Spore-Earth behind itself every 4 steps if tile is empty and clear of rigs, bombs, entities, and floor pads
           if (
             ent.stepCount % 4 === 0 &&
+            this.terrain[prevY][prevX] === TILE.EMPTY &&
             this.floor[prevY][prevX] === FLOOR.NONE &&
             !(this.miner.alive && this.miner.x === prevX && this.miner.y === prevY) &&
+            !(this.coopMiner && this.coopMiner.alive && this.coopMiner.x === prevX && this.coopMiner.y === prevY) &&
             !this.getEntityAt(prevX, prevY) &&
             !this.placedBombs.some(b => b.x === prevX && b.y === prevY)
           ) {
@@ -2508,36 +2553,18 @@
 
       if (!this.miner.alive) return;
 
-      // Angler can burrow through Earth (:) as well as open space toward the Miner!
-      let bestDir = null;
-      let bestDist = Infinity;
-      for (let dIdx = 0; dIdx < 4; dIdx++) {
-        const d = DIR_ARRAY[dIdx];
-        const nx = ent.x + d.dx;
-        const ny = ent.y + d.dy;
-        if (!this.inBounds(nx, ny)) continue;
-        if (this.isFloorBarrierClosed(nx, ny)) continue;
-        const t = this.terrain[ny][nx];
-        if (t !== TILE.EMPTY && t !== TILE.EARTH) continue;
-        if (this.getEntityAt(nx, ny)) continue;
-
-        const dist = Math.abs(nx - this.miner.x) + Math.abs(ny - this.miner.y) + (t === TILE.EARTH ? 0.35 : 0);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestDir = { nx, ny, dIdx, dugEarth: t === TILE.EARTH };
-        }
-      }
-
-      if (bestDir) {
-        if (bestDir.dugEarth) {
-          this.setTerrainTile(bestDir.nx, bestDir.ny, TILE.EMPTY);
-          const dirVec = DIR_ARRAY[bestDir.dIdx];
-          this.spawnDirtParticles(bestDir.nx, bestDir.ny, dirVec.dx, dirVec.dy);
+      // Smart Earth-Burrowing Dijkstra pathfinder (navigates around Rock walls & burrows through Earth!)
+      const nextStep = this.findNextAnglerStep(ent.x, ent.y, this.miner.x, this.miner.y);
+      if (nextStep) {
+        if (nextStep.dugEarth) {
+          this.setTerrainTile(nextStep.x, nextStep.y, TILE.EMPTY);
+          const dirVec = DIR_ARRAY[nextStep.dirIdx];
+          this.spawnDirtParticles(nextStep.x, nextStep.y, dirVec.dx, dirVec.dy);
           ent.stepTimer = ANGLER_STEP_TIME * 1.45; // Slower while burrowing through solid earth
         }
-        ent.dirIdx = bestDir.dIdx;
-        ent.x = bestDir.nx;
-        ent.y = bestDir.ny;
+        ent.dirIdx = nextStep.dirIdx;
+        ent.x = nextStep.x;
+        ent.y = nextStep.y;
         ent.alerted = true;
 
         if (ent.x === this.miner.x && ent.y === this.miner.y) {
@@ -2546,6 +2573,69 @@
           }
         }
       }
+    }
+
+    findNextAnglerStep(sx, sy, tx, ty) {
+      const cols = this.cols;
+      const rows = this.rows;
+      const total = cols * rows;
+      const bestCost = new Uint16Array(total);
+      bestCost.fill(65535);
+      const occupied = new Uint8Array(total);
+
+      for (let i = 0; i < this.entities.length; i++) {
+        const e = this.entities[i];
+        if (!e.dead && e.x >= 0 && e.y >= 0 && e.x < cols && e.y < rows) {
+          occupied[e.y * cols + e.x] = 1;
+        }
+      }
+
+      // Small bucketed queue (costs grow by 1 for EMPTY or 2 for EARTH)
+      const queue = [{ x: sx, y: sy, cost: 0, firstMove: null }];
+      bestCost[sy * cols + sx] = 0;
+      let bestFallback = null;
+      let bestFallbackDist = Math.abs(sx - tx) + Math.abs(sy - ty);
+
+      while (queue.length > 0) {
+        // Pop minimum-cost node (grid is <= 24x15 so O(N) scan is tiny and zero-alloc)
+        let minIdx = 0;
+        for (let i = 1; i < queue.length; i++) {
+          if (queue[i].cost < queue[minIdx].cost) minIdx = i;
+        }
+        const cur = queue.splice(minIdx, 1)[0];
+        if (cur.cost > bestCost[cur.y * cols + cur.x]) continue;
+        if (cur.x === tx && cur.y === ty && cur.firstMove) {
+          return cur.firstMove;
+        }
+        if (cur.cost > 40) continue;
+
+        for (let dIdx = 0; dIdx < 4; dIdx++) {
+          const d = DIR_ARRAY[dIdx];
+          const nx = cur.x + d.dx;
+          const ny = cur.y + d.dy;
+          if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+          if (this.isFloorBarrierClosed(nx, ny)) continue;
+          const t = this.terrain[ny][nx];
+          if (t !== TILE.EMPTY && t !== TILE.EARTH) continue;
+          const idx = ny * cols + nx;
+          if (occupied[idx]) continue;
+
+          const stepCost = t === TILE.EARTH ? 2 : 1;
+          const nextCost = cur.cost + stepCost;
+          if (nextCost >= bestCost[idx]) continue;
+          bestCost[idx] = nextCost;
+
+          const firstMove = cur.firstMove || { x: nx, y: ny, dirIdx: dIdx, dugEarth: t === TILE.EARTH };
+          const manhattan = Math.abs(nx - tx) + Math.abs(ny - ty);
+          if (manhattan < bestFallbackDist) {
+            bestFallbackDist = manhattan;
+            bestFallback = firstMove;
+          }
+          queue.push({ x: nx, y: ny, cost: nextCost, firstMove });
+        }
+      }
+
+      return bestFallback;
     }
 
     crushAngler(anglerEnt) {
@@ -2600,15 +2690,19 @@
       ent.phaseBlinkTimer = (ent.phaseBlinkTimer !== undefined ? ent.phaseBlinkTimer : 2.4) - dt;
       if (ent.phaseBlinkTimer <= 0 && this.miner.alive) {
         ent.phaseBlinkTimer = 2.4;
-        // Attempt a 2-tile quantum blink across a 1-tile wall toward the Miner!
+        // Attempt a 2-tile quantum blink ONLY across an actual 1-tile wall/barrier toward the Miner!
         const dx = Math.sign(this.miner.x - ent.x);
         const dy = Math.sign(this.miner.y - ent.y);
-        const candidates = [
-          { x: ent.x + dx * 2, y: ent.y },
-          { x: ent.x, y: ent.y + dy * 2 }
-        ];
+        const candidates = [];
+        if (dx !== 0) candidates.push({ mx: ent.x + dx, my: ent.y, x: ent.x + dx * 2, y: ent.y });
+        if (dy !== 0) candidates.push({ mx: ent.x, my: ent.y + dy, x: ent.x, y: ent.y + dy * 2 });
         for (const c of candidates) {
+          if (!this.inBounds(c.mx, c.my)) continue;
+          const midT = this.terrain[c.my][c.mx];
+          const isWallBetween =
+            midT === TILE.ROCK || midT === TILE.EARTH || midT === TILE.CRACKED || this.isFloorBarrierClosed(c.mx, c.my);
           if (
+            isWallBetween &&
             this.canCreatureStep(c.x, c.y) &&
             !(this.miner.x === c.x && this.miner.y === c.y) &&
             Math.abs(c.x - this.miner.x) + Math.abs(c.y - this.miner.y) <
@@ -2617,6 +2711,8 @@
             this.shockwaves.push({ x: ent.x + 0.5, y: ent.y + 0.5, r: 0.1, maxR: 1.5, alpha: 1, color: '#d500f9' });
             ent.x = c.x;
             ent.y = c.y;
+            ent.rx = c.x;
+            ent.ry = c.y;
             this.shockwaves.push({ x: ent.x + 0.5, y: ent.y + 0.5, r: 0.1, maxR: 1.7, alpha: 1, color: '#00e5ff' });
             this.spawnSparkleParticles(ent.x, ent.y, '#ea80fc', 10);
             return;
@@ -2797,6 +2893,10 @@
         for (let x = 0; x < this.cols; x++) {
           if (this.floor[y][x] === FLOOR.SWITCH) {
             if (this.miner.alive && this.miner.x === x && this.miner.y === y) {
+              anyWeighted = true;
+              break outerSwitchLoop;
+            }
+            if (this.coopMiner && this.coopMiner.alive && this.coopMiner.x === x && this.coopMiner.y === y) {
               anyWeighted = true;
               break outerSwitchLoop;
             }
@@ -3233,7 +3333,7 @@
         WISP: 9,
         HUNTER: 1,
         CREEPER: 3,
-        TESLA: 3,
+        TESLA: 4,
         ANGLER: 5,
         WRAITH: 9,
         BOSS: 9
@@ -3256,6 +3356,8 @@
         if (e.dead) continue;
         if (e.type === ENT_TYPE.GEM) {
           remainingPotential += 1;
+        } else if (e.type === ENT_TYPE.BOSS) {
+          remainingPotential += Math.max(0, (e.hp || 1) - 1) * 3 + 9;
         } else if (ENEMY_GEM_DROP[e.type]) {
           remainingPotential += ENEMY_GEM_DROP[e.type];
         }
@@ -3372,16 +3474,38 @@
         return true;
       }
 
+      // Rotate Prism Mirror with Snap-Drill in Co-op
+      if (ent && ent.type === ENT_TYPE.PRISM && snapOnly) {
+        this.hasPlayerActed = true;
+        ent.mirrorFlip = !ent.mirrorFlip;
+        ent.userRotated = true;
+        ent.targetRotation += Math.PI / 2;
+        this.spawnSparkleParticles(tx, ty, '#00e5ff', 10);
+        this.addFloatingText(tx, ty, '🔷 PRISM ROTATED 90°!', '#80d8ff');
+        if (window.ArgonAudio) window.ArgonAudio.playSwitchToggle();
+        p2.moveCooldown = spec.stepTime;
+        return true;
+      }
+
       // Push boulder / prism / nitro sideways
       if (ent && (ent.type === ENT_TYPE.BOULDER || ent.type === ENT_TYPE.PRISM || ent.type === ENT_TYPE.NITRO) && dir.dy === 0) {
+        if (ent.state === 'FALLING') return false;
         const bx = tx + dir.dx;
         const by = ty;
-        if (this.inBounds(bx, by) && this.terrain[by][bx] === TILE.EMPTY && !this.getEntityAt(bx, by) && !(this.miner.x === bx && this.miner.y === by)) {
+        if (
+          this.inBounds(bx, by) &&
+          !this.isFloorBarrierClosed(bx, by) &&
+          (this.terrain[by][bx] === TILE.EMPTY || this.terrain[by][bx] === TILE.LAVA) &&
+          !this.getEntityAt(bx, by) &&
+          !(this.miner.x === bx && this.miner.y === by)
+        ) {
           this.hasPlayerActed = true;
+          this.clearLavaAt(bx, by);
           ent.x = bx;
           ent.y = by;
           ent.state = 'RESTING';
           ent.wobbleTimer = 0;
+          this.handlePushedObjectFloorTriggers(ent, dir.dx);
           if (!snapOnly) {
             p2.x = tx;
             p2.y = ty;
@@ -3408,7 +3532,7 @@
           p2.y = ty;
         }
         p2.moveCooldown = spec.digTime;
-        if (window.ArgonAudio) window.ArgonAudio.playDig();
+        if (window.ArgonAudio) window.ArgonAudio.playDig(this.campaignBiome);
         return true;
       }
 
@@ -3424,8 +3548,7 @@
       }
       if (t === TILE.CRYO) {
         this.hasPlayerActed = true;
-        this.setTerrainTile(tx, ty, TILE.EMPTY);
-        this.activateCryoCore(tx, ty);
+        this.triggerCryoCore(tx, ty);
         if (!snapOnly) { p2.x = tx; p2.y = ty; }
         p2.moveCooldown = spec.stepTime;
         return true;
@@ -3437,9 +3560,19 @@
         p2.x = tx;
         p2.y = ty;
         p2.moveCooldown = spec.stepTime;
-        if (this.floor[ty][tx] === FLOOR.WARP) {
-          const partner = this.findPartnerWarpPad(tx, ty);
-          if (partner && !this.getEntityAt(partner.x, partner.y)) {
+        // Bounce Mushroom Pad support for Co-op P2
+        if (this.floor[ty][tx] === FLOOR.BOUNCE) {
+          const bpx = tx + dir.dx;
+          const bpy = ty + dir.dy;
+          if (this.inBounds(bpx, bpy) && !this.isFloorBarrierClosed(bpx, bpy) && this.terrain[bpy][bpx] === TILE.EMPTY && !this.getEntityAt(bpx, bpy)) {
+            p2.x = bpx;
+            p2.y = bpy;
+            this.shockwaves.push({ x: tx + 0.5, y: ty + 0.5, r: 0.1, maxR: 1.7, alpha: 1, color: '#00e676' });
+          }
+        }
+        if (this.floor[p2.y][p2.x] === FLOOR.WARP) {
+          const partner = this.findPartnerWarpPad(p2.x, p2.y);
+          if (partner && !this.isFloorBarrierClosed(partner.x, partner.y) && !this.getEntityAt(partner.x, partner.y)) {
             p2.x = partner.x;
             p2.y = partner.y;
             p2.rx = partner.x;
@@ -3447,7 +3580,7 @@
             this.shockwaves.push({ x: partner.x + 0.5, y: partner.y + 0.5, r: 0.1, maxR: 2.0, alpha: 1, color: '#d500f9' });
           }
         }
-        if (t === TILE.EXIT && this.exitOpen) {
+        if (this.terrain[p2.y][p2.x] === TILE.EXIT && this.exitOpen) {
           this.winLevel();
         }
         return true;

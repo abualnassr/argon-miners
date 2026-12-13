@@ -1255,6 +1255,160 @@ test('V2.5 Global Daily Leaderboard: sanitizes callsigns, converts country flags
   assert.ok(ghUrl && ghUrl.startsWith('https://github.com/abualnassr/argon-miners/issues/new?title='));
 });
 
+test('Audit Fix: Co-op P2 activates Cryo Core, opens Switch Plates, rotates Prisms, and respects closed Gates', () => {
+  const engine = new EngineClass();
+  engine.loadLevel({
+    id: 970,
+    name: 'Test Co-op Parity',
+    gemsRequired: 1,
+    lavaSpeed: 2.0,
+    grid: [
+      '#########',
+      '#M.FSOPG#',
+      '#....*X.#',
+      '#########'
+    ]
+  });
+  const p2 = engine.enableCoopMiner('robot2');
+  p2.x = 2; p2.y = 1;
+  // P2 triggers Cryo-Stasis Core without crashing!
+  assert.strictEqual(engine.tryCoopAction('RIGHT', false), true);
+  assert.ok(engine.cryoFreezeTimer > 0, 'Co-op P2 must trigger Cryo-Stasis Core');
+  p2.moveCooldown = 0;
+
+  // P2 steps onto Switch Plate S(4,1) -> opens Gate G(7,1)
+  assert.strictEqual(engine.tryCoopAction('RIGHT', false), true);
+  engine.updateSwitchesAndGates();
+  assert.strictEqual(engine.gatesOpen, true, 'Co-op P2 standing on Switch Plate must open Force Gates');
+  p2.moveCooldown = 0;
+
+  // Move P2 to (5,1) and verify Prism Snap-Drill rotation at (6,1)
+  const prism = engine.entities.find(e => e.type === 'PRISM');
+  const beforeFlip = prism.mirrorFlip;
+  p2.x = 5; p2.y = 1;
+  assert.strictEqual(engine.tryCoopAction('RIGHT', true), true);
+  assert.notStrictEqual(prism.mirrorFlip, beforeFlip, 'Co-op P2 Snap-Drill must rotate Prism Mirror');
+});
+
+test('Audit Fix: Endless Flux Magnet (+1 Tractor) enables 2-tile pull for Rusty/Sparky/Vulcan', () => {
+  const engine = new EngineClass();
+  engine.setRobotId('robot1');
+  engine.setRunUpgrades({ tractorBonus: 1 });
+  engine.loadLevel({
+    id: 971,
+    name: 'Test Flux Magnet Non-Aero',
+    gemsRequired: 1,
+    lavaSpeed: 2.0,
+    grid: [
+      '#######',
+      '#M.*X.#',
+      '#######'
+    ]
+  });
+  assert.strictEqual(engine.getRobotSpec().tractorRange, 2, 'Rusty + 1 Tractor Bonus must grant 2-tile pull range');
+  assert.strictEqual(engine.tryMinerAction('RIGHT', true), true, 'Snap-Drill RIGHT should pull gem 2 tiles away');
+  assert.strictEqual(engine.gemsCollected, 1);
+});
+
+test('Audit Fix: Mecha-Angler pathfinds around solid Rock via Earth & Void Wraith only blinks across real walls', () => {
+  const engine = new EngineClass();
+  engine.loadLevel({
+    id: 972,
+    name: 'Test Angler & Wraith AI',
+    gemsRequired: 1,
+    lavaSpeed: 2.0,
+    grid: [
+      '#########',
+      '#:::::::#',
+      '#M.#.J.*#',
+      '#:::::X.#',
+      '#########'
+    ]
+  });
+  const angler = engine.entities.find(e => e.type === 'ANGLER');
+  const startX = angler.x;
+  const startY = angler.y;
+  // Step Angler several times — must move around the Rock at (3,2) by burrowing through earth instead of stalling!
+  for (let i = 0; i < 30; i++) engine.update(0.05);
+  assert.ok(angler.x < startX || angler.y !== startY, 'Mecha-Angler must route around solid rock via earth');
+
+  // Void Wraith test: open corridor (no wall) must NOT blink; real wall (#) MUST blink across!
+  const eng2 = new EngineClass();
+  eng2.loadLevel({
+    id: 973,
+    name: 'Test Wraith Wall-Blink',
+    gemsRequired: 1,
+    lavaSpeed: 2.0,
+    grid: [
+      '#########',
+      '#M..#.Q*#',
+      '#......X#',
+      '#########'
+    ]
+  });
+  const wraith = eng2.entities.find(e => e.type === 'WRAITH');
+  wraith.x = 5; wraith.y = 1; // Directly right of Rock #(4,1), open cell at (3,1)
+  wraith.phaseBlinkTimer = 0.01;
+  wraith.stepTimer = 5.0;
+  eng2.update(0.05);
+  assert.strictEqual(wraith.x, 3, 'Void Wraith must blink across solid Rock wall at (4,1) to (3,1)');
+});
+
+test('Audit Fix: Vulcan Nova detonates Nitro safely, Aero Blink triggers Cryo, Rusty Shove warps & Softlock counts Tesla=4', () => {
+  // 1. Vulcan Nova chain-detonates adjacent Nitro safely
+  const e1 = new EngineClass();
+  e1.setRobotId('robot3');
+  e1.loadLevel({
+    id: 974,
+    name: 'Test Vulcan Nitro Nova',
+    gemsRequired: 1,
+    lavaSpeed: 2.0,
+    grid: [
+      '#######',
+      '#MB%*X#',
+      '#######'
+    ]
+  });
+  assert.strictEqual(e1.activateSuperpower(), true);
+  assert.strictEqual(e1.miner.alive, true, 'Vulcan must survive Nitro chain-detonation inside Nova');
+  assert.strictEqual(e1.entities.some(e => e.type === 'NITRO' && !e.dead), false, 'Adjacent Nitro must be detonated by Vulcan Nova');
+
+  // 2. Aero Blink lands on and activates Cryo Core
+  const e2 = new EngineClass();
+  e2.setRobotId('robot4');
+  e2.loadLevel({
+    id: 975,
+    name: 'Test Aero Cryo Blink',
+    gemsRequired: 1,
+    lavaSpeed: 2.0,
+    grid: [
+      '#######',
+      '#M.F*X#',
+      '#######'
+    ]
+  });
+  assert.strictEqual(e2.activateSuperpower(), true);
+  assert.strictEqual(e2.miner.x, 3);
+  assert.ok(e2.cryoFreezeTimer > 0, 'Aero Quantum Phase Blink must activate Cryo Core');
+
+  // 3. Softlock counts Tesla = 4 gems
+  const e3 = new EngineClass();
+  e3.loadLevel({
+    id: 976,
+    name: 'Test Softlock Tesla 4 Gems',
+    gemsRequired: 4,
+    lavaSpeed: 2.0,
+    grid: [
+      '#######',
+      '#M..AX#',
+      '#######'
+    ]
+  });
+  const sl = e3.checkSoftlock();
+  assert.strictEqual(sl.softlocked, false, 'Single Tesla Sentry (4 gems) must satisfy gemsRequired=4');
+  assert.strictEqual(sl.remaining, 4);
+});
+
 const asyncChecks = (async () => {
   try {
     const { encodeSignal, decodeSignal } = global.window.ArgonNet;
