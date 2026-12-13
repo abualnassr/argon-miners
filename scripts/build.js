@@ -30,6 +30,7 @@ const JS_FILES = [
 const ICON_FILES = [
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',
+  'assets/title-hero.jpg',
   'assets/screenshots/gameplay-2d.png',
   'data/leaderboard.json'
 ];

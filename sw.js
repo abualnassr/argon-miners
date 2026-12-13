@@ -1,5 +1,5 @@
 // sw.js — Offline PWA Service Worker for Argon Miners 2.5 Ultra 2D
-const CACHE_NAME = 'argon-miners-v11';
+const CACHE_NAME = 'argon-miners-v12';
 
 const CORE_ASSETS = [
   './',
@@ -26,6 +26,7 @@ const CORE_ASSETS = [
   './js/main.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
+  './assets/title-hero.jpg',
   './assets/sprites/abyss_angler.png',
   './assets/sprites/boss_mech.png',
   './assets/sprites/boulder.png',

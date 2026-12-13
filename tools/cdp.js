@@ -124,6 +124,10 @@ async function runQA() {
     const info1 = await evalJS(`({ mode: window.game && window.game.renderMode, postfxReady: Boolean(window.game && window.game.postfx && window.game.postfx.ready), endlessReady: Boolean(window.ArgonEndless) })`);
     console.log('  [STATE]', JSON.stringify(info1));
     await shot('01_title_2d', 1280, 800);
+    await shot('01b_title_1080p', 1920, 1080);
+    await shot('01c_title_mobile', 390, 844, true);
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
 
     // 2. Desktop Ultra 2D Gameplay (2D WebGL Post-FX Bloom + Raycast Headlamp + Danger Telegraphs!)
     await evalJS(`document.getElementById('title-play-btn').click()`);
