@@ -1,7 +1,7 @@
 {
-  "name": "Argon Miners — Deep Core Excavation",
+  "name": "Argon Miners — Ultra 2D Excavation",
   "short_name": "Argon Miners",
-  "description": "Real-time grid physics & hazard excavation game with 7 campaigns and a level workshop.",
+  "description": "Pure 2D grid-physics puzzle-action excavation game with 84 levels across 7 biomes, Endless Descent 2.0, Global Daily Leaderboard, Speedrun Ghosts, WebRTC P2P & EN/Arabic RTL.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "any",

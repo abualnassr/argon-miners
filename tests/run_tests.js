@@ -1261,7 +1261,7 @@ const asyncChecks = (async () => {
     const sample = { sdp: { type: 'offer', sdp: 'v=0\r\no=- 12345 2 IN IP4 127.0.0.1\r\n' }, mode: 'coop', robot: 'robot1' };
     const encoded = await encodeSignal(sample);
     assert.ok(encoded.startsWith('z1_') || encoded.startsWith('b1_'));
-    const decoded = await decodeSignal(`https://argon-miners.netlify.app/#p2p=${encoded}`);
+    const decoded = await decodeSignal(`https://abualnassr.github.io/argon-miners/#p2p=${encoded}`);
     assert.deepStrictEqual(decoded, sample);
     console.log('  PASS  V2 WebRTC P2P: compressed invite URL signal encode/decode round-trip');
     passed++;

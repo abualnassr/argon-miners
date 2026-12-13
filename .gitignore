@@ -1,5 +1,4 @@
 .env
-.netlify/
 _ref_tw/
 assets/models_raw/
 dist/
